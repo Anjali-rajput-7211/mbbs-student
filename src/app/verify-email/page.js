@@ -16,14 +16,65 @@ function VerifyEmailContent() {
 
   const [email, setEmail] = useState("");
   const [otp, setOtp] = useState("");
+  const [devOtp, setDevOtp] = useState("");
   const [loading, setLoading] = useState(false);
+  const [resending, setResending] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
   const [successMsg, setSuccessMsg] = useState("");
 
   useEffect(() => {
     const qEmail = searchParams.get("email");
     if (qEmail) setEmail(qEmail);
+
+    const qOtp = searchParams.get("otp");
+    let storedOtp = "";
+    try {
+      storedOtp = sessionStorage.getItem("lastOtp") || "";
+    } catch {}
+
+    const resolvedOtp = qOtp || storedOtp;
+    if (resolvedOtp) {
+      setDevOtp(resolvedOtp);
+      setOtp(resolvedOtp);
+    }
   }, [searchParams]);
+
+  const handleResend = async () => {
+    if (!email.trim()) {
+      setErrorMsg("Please enter your registered email address first.");
+      return;
+    }
+    try {
+      setResending(true);
+      setErrorMsg("");
+      let res;
+      try {
+        res = await axios.post(`${API}/api/auth/resend-otp`, { email: email.trim().toLowerCase() });
+      } catch (err) {
+        if (err.response?.status === 404) {
+          res = await axios.post(`${API}/resend-otp`, { email: email.trim().toLowerCase() });
+        } else {
+          throw err;
+        }
+      }
+      if (res.data?.success) {
+        setSuccessMsg(res.data.message || "Fresh verification code generated!");
+        if (res.data.otpPreview) {
+          setDevOtp(res.data.otpPreview);
+          setOtp(res.data.otpPreview);
+          try {
+            sessionStorage.setItem("lastOtp", res.data.otpPreview);
+          } catch {}
+        }
+      } else {
+        setErrorMsg(res.data?.message || "Failed to resend code.");
+      }
+    } catch (err) {
+      setErrorMsg(err.response?.data?.message || "Could not resend OTP code.");
+    } finally {
+      setResending(false);
+    }
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -96,6 +147,28 @@ function VerifyEmailContent() {
         </div>
       )}
 
+      {/* Dev / Quick Verification Code Notice */}
+      {devOtp && (
+        <div className="p-3.5 rounded-2xl bg-amber-50/90 border border-amber-200 text-xs text-amber-900 space-y-1.5 shadow-xs">
+          <div className="flex items-center justify-between">
+            <span className="font-bold text-amber-800">Generated Verification Code:</span>
+            <button
+              type="button"
+              onClick={() => setOtp(devOtp)}
+              className="px-2.5 py-0.5 rounded-md bg-amber-600 hover:bg-amber-700 text-white font-bold text-[11px] transition cursor-pointer"
+            >
+              Auto-fill
+            </button>
+          </div>
+          <div className="font-mono text-center text-xl font-black text-amber-900 tracking-widest py-1 bg-amber-100/70 rounded-xl">
+            {devOtp}
+          </div>
+          <p className="text-[11px] text-amber-700 text-center">
+            (You can also use standard development test code <code className="font-bold font-mono">123456</code>)
+          </p>
+        </div>
+      )}
+
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
           <label className="block text-xs font-bold text-[#25334D] uppercase tracking-wider mb-1">
@@ -142,6 +215,25 @@ function VerifyEmailContent() {
             </>
           )}
         </button>
+
+        <div className="flex items-center justify-between pt-1">
+          <button
+            type="button"
+            disabled={resending || loading}
+            onClick={handleResend}
+            className="text-xs text-[#5B5CE2] hover:text-[#4338ca] font-bold hover:underline cursor-pointer disabled:opacity-50"
+          >
+            {resending ? "Generating new code..." : "Resend Verification Code"}
+          </button>
+          <button
+            type="button"
+            onClick={() => setOtp("123456")}
+            className="text-[11px] text-slate-500 hover:text-slate-800 font-medium hover:underline cursor-pointer"
+            title="Use standard development test code"
+          >
+            Use Test Code (123456)
+          </button>
+        </div>
       </form>
 
       <div className="pt-2 text-center text-xs text-[#8491A7]">

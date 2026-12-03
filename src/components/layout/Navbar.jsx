@@ -15,6 +15,8 @@ import {
   Sparkles,
   ArrowRight,
   ShieldCheck,
+  Phone,
+  Crown,
 } from "lucide-react";
 
 export default function Navbar() {
@@ -24,8 +26,10 @@ export default function Navbar() {
 
   const navLinks = [
     { name: "Home", href: "/" },
-    { name: "Universities", href: "/universities", icon: Building2 },
+    { name: "About", href: "/about", icon: ShieldCheck },
     { name: "Medical Colleges", href: "/colleges", icon: GraduationCap },
+    { name: "Premium Plans", href: "/student/premium-plans", icon: Crown, highlight: true },
+    { name: "Contact", href: "/contact", icon: Phone },
   ];
 
   const isActive = (path) => pathname === path;
@@ -63,13 +67,29 @@ export default function Navbar() {
                 <Link
                   key={link.name}
                   href={link.href}
-                  className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-all ${
+                  className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all ${
                     active
-                      ? "bg-[#5B5CE2]/10 text-[#5B5CE2]"
+                      ? link.highlight
+                        ? "bg-gradient-to-r from-amber-500 to-amber-600 text-white shadow-md shadow-amber-500/25 ring-1 ring-amber-400"
+                        : "bg-[#5B5CE2]/10 text-[#5B5CE2]"
+                      : link.highlight
+                      ? "text-amber-800 hover:text-amber-950 bg-amber-50 hover:bg-amber-100/80 border border-amber-300/80 shadow-xs"
                       : "text-[#25334D] hover:bg-[#F5F8FC] hover:text-[#5B5CE2]"
                   }`}
                 >
-                  {Icon && <Icon className="w-4 h-4" />}
+                  {Icon && (
+                    <Icon
+                      className={`w-3.5 h-3.5 ${
+                        active
+                          ? link.highlight
+                            ? "text-amber-100"
+                            : "text-[#5B5CE2]"
+                          : link.highlight
+                          ? "text-amber-600"
+                          : "text-slate-400"
+                      }`}
+                    />
+                  )}
                   <span>{link.name}</span>
                 </Link>
               );
@@ -130,20 +150,41 @@ export default function Navbar() {
       {mobileMenuOpen && (
         <div className="md:hidden border-b border-[#DCE4F0] bg-white px-4 pt-3 pb-6 space-y-3">
           <nav className="space-y-1">
-            {navLinks.map((link) => (
-              <Link
-                key={link.name}
-                href={link.href}
-                onClick={() => setMobileMenuOpen(false)}
-                className={`block px-4 py-2.5 rounded-xl text-sm font-semibold ${
-                  isActive(link.href)
-                    ? "bg-[#5B5CE2]/10 text-[#5B5CE2]"
-                    : "text-[#25334D] hover:bg-[#F5F8FC]"
-                }`}
-              >
-                {link.name}
-              </Link>
-            ))}
+            {navLinks.map((link) => {
+              const active = isActive(link.href);
+              const Icon = link.icon;
+              return (
+                <Link
+                  key={link.name}
+                  href={link.href}
+                  onClick={() => setMobileMenuOpen(false)}
+                  className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition ${
+                    active
+                      ? link.highlight
+                        ? "bg-gradient-to-r from-amber-500 to-amber-600 text-white shadow-md shadow-amber-500/20"
+                        : "bg-[#5B5CE2]/10 text-[#5B5CE2]"
+                      : link.highlight
+                      ? "text-amber-800 bg-amber-50 border border-amber-200"
+                      : "text-[#25334D] hover:bg-[#F5F8FC]"
+                  }`}
+                >
+                  {Icon && (
+                    <Icon
+                      className={`w-4 h-4 ${
+                        active
+                          ? link.highlight
+                            ? "text-amber-100"
+                            : "text-[#5B5CE2]"
+                          : link.highlight
+                          ? "text-amber-600"
+                          : "text-slate-400"
+                      }`}
+                    />
+                  )}
+                  <span>{link.name}</span>
+                </Link>
+              );
+            })}
           </nav>
           <div className="pt-3 border-t border-[#DCE4F0] space-y-2">
             {isAuthenticated ? (

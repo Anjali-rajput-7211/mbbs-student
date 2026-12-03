@@ -26,20 +26,46 @@ api.interceptors.request.use(
 );
 
 // Response interceptor to handle errors gracefully
-api.interceptors.response.use(
-  (response) => response,
-  (error) => {
-    if (typeof window !== "undefined" && error.response && error.response.status === 401) {
-      // Clear token if unauthorized, except on login/register endpoints
-      const url = error.config?.url || "";
-      if (!url.includes("/login") && !url.includes("/register") && !url.includes("/auth")) {
-        localStorage.removeItem("token");
-        localStorage.removeItem("student_token");
-        localStorage.removeItem("student_user");
+const handle401Response = (error) => {
+  if (typeof window !== "undefined" && error.response && error.response.status === 401) {
+    // Clear token if unauthorized, except on login/register endpoints
+    const url = error.config?.url || "";
+    if (!url.includes("/login") && !url.includes("/register") && !url.includes("/auth")) {
+      localStorage.removeItem("token");
+      localStorage.removeItem("student_token");
+      localStorage.removeItem("student_user");
+      localStorage.removeItem("user");
+      if (typeof window !== "undefined" && window.location.pathname !== "/login") {
+        window.location.replace("/login?session=expired");
       }
     }
-    return Promise.reject(error);
   }
-);
+  return Promise.reject(error);
+};
+
+api.interceptors.response.use((res) => res, handle401Response);
+if (typeof window !== "undefined") {
+  axios.interceptors.response.use((res) => res, handle401Response);
+}
+
+// University API Endpoints
+export const getUniversities = (params) => api.get("/api/universities", { params });
+export const getUniversityById = (id) => api.get(`/api/universities/${id}`);
+export const getUniversityColleges = (id) => api.get(`/api/universities/${id}/colleges`);
+
+// College API Endpoints
+export const getColleges = (params) => api.get("/api/colleges", { params });
+export const getCollegeById = (id) => api.get(`/api/colleges/${id}`);
+export const getCollegeCourses = (id) => api.get(`/api/colleges/${id}/courses`);
+export const getCourseById = (id) => api.get(`/api/courses/${id}`);
+
+// Appointment API Endpoints
+export const getEligibleAppointmentRequests = () => api.get("/api/appointments/eligible-requests");
+export const getMyAppointments = (params) => api.get("/api/appointments/my-appointments", { params });
+export const getAppointmentById = (id) => api.get(`/api/appointments/${id}`);
+export const bookAppointment = (data) => api.post("/api/appointments", data);
+export const cancelAppointment = (id, data) => api.patch(`/api/appointments/${id}/cancel`, data);
+export const rescheduleAppointment = (id, data) => api.patch(`/api/appointments/${id}/reschedule`, data);
 
 export default api;
+

@@ -12,9 +12,15 @@ import {
   GraduationCap,
   Calendar,
   ChevronRight,
+  Filter,
+  CheckCircle2,
+  Clock,
+  ExternalLink,
+  Layers,
+  Sparkles,
 } from "lucide-react";
 
-const API = "http://localhost:5000";
+const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
 export default function StudentApplicationsPage() {
   const [applications, setApplications] = useState([]);
@@ -23,7 +29,10 @@ export default function StudentApplicationsPage() {
   const [statusFilter, setStatusFilter] = useState("all");
 
   const getAuthHeaders = () => {
-    const token = localStorage.getItem("token");
+    const token =
+      typeof window !== "undefined"
+        ? localStorage.getItem("token") || localStorage.getItem("student_token")
+        : "";
     return {
       headers: {
         Authorization: `Bearer ${token}`,
@@ -67,105 +76,173 @@ export default function StudentApplicationsPage() {
 
   return (
     <div className="space-y-6">
-      {/* Banner */}
-      <div className="bg-white rounded-3xl border border-[#DCE4F0] p-6 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-bold text-[#111A33]">My Counselling Applications</h1>
-          <p className="text-xs text-[#8491A7] mt-0.5">
-            View submitted choice applications and track allotment round results.
+      {/* 1. Curved Mint Hero Container matching HealthPlus Medical UI */}
+      <div className="rounded-[32px] bg-gradient-to-r from-[#dcf5eb] via-[#edf9f5] to-[#c5f0df] border border-[#93e4c1]/60 p-6 sm:p-8 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-5 relative overflow-hidden">
+        <div className="absolute top-0 right-10 w-48 h-48 bg-[#3baea0]/10 rounded-full blur-2xl pointer-events-none" />
+
+        <div className="relative z-10 space-y-1.5">
+          <div className="flex items-center gap-2">
+            <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#118a7e] bg-white/90 px-3 py-1 rounded-full border border-[#93e4c1]/60">
+              Candidate Admissions Portal
+            </span>
+          </div>
+          <h1 className="text-xl sm:text-2xl font-black text-[#1f6f78] tracking-tight">
+            My Counselling Applications
+          </h1>
+          <p className="text-xs text-[#118a7e] font-medium leading-relaxed max-w-xl">
+            Monitor your submitted medical college preferences, allotment statuses, and round results.
           </p>
         </div>
-        <Link
-          href="/student/applications/new"
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#5B5CE2] hover:bg-[#494acc] text-white text-xs font-bold shadow-xs shrink-0"
-        >
-          <PlusCircle className="w-4 h-4" />
-          <span>New Application</span>
-        </Link>
+
+        <div className="relative z-10 shrink-0">
+          <Link
+            href="/student/applications/new"
+            className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-[#3baea0] hover:bg-[#118a7e] text-white text-xs font-bold shadow-md shadow-[#3baea0]/25 transition active:scale-[0.98] cursor-pointer"
+          >
+            <PlusCircle className="w-4 h-4" />
+            <span>New Choice Application</span>
+          </Link>
+        </div>
       </div>
 
-      {/* Filter and Search */}
-      <div className="bg-white rounded-2xl border border-[#DCE4F0] p-4 shadow-xs flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+      {/* 2. Filter and Search Bar */}
+      <div className="bg-white rounded-3xl border border-[#93e4c1]/40 p-4 sm:p-5 shadow-sm flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4">
         <div className="relative flex-1 max-w-md">
-          <Search className="w-4 h-4 text-[#8491A7] absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2" />
           <input
             type="text"
-            placeholder="Search by app number or college..."
+            placeholder="Search by application number or college..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-10 pr-4 py-2 bg-[#F5F8FC] border border-[#DCE4F0] rounded-xl text-xs text-[#25334D] focus:border-[#5B5CE2] focus:outline-hidden"
+            className="w-full pl-11 pr-4 py-2.5 bg-[#f4fbf9] border border-[#93e4c1]/50 rounded-full text-xs text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-[#3baea0] outline-none transition font-medium"
           />
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-xs font-bold text-[#8491A7] mr-1 hidden sm:inline">Status:</span>
-          {["all", "submitted", "verified", "allotted", "rejected"].map((s) => (
+        {/* Filter Pills */}
+        <div className="flex flex-wrap items-center gap-1.5 text-xs">
+          <span className="text-[#118a7e] font-bold mr-1 flex items-center gap-1">
+            <Filter className="w-3.5 h-3.5 text-[#3baea0]" />
+            <span>Status:</span>
+          </span>
+          {["all", "submitted", "approved", "rejected", "pending"].map((st) => (
             <button
-              key={s}
-              onClick={() => setStatusFilter(s)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold capitalize cursor-pointer ${
-                statusFilter === s
-                  ? "bg-[#5B5CE2] text-white"
-                  : "bg-[#F5F8FC] text-[#25334D] border border-[#DCE4F0]"
+              key={st}
+              onClick={() => setStatusFilter(st)}
+              className={`px-4 py-1.5 rounded-full font-bold capitalize transition cursor-pointer text-xs ${
+                statusFilter === st
+                  ? "bg-[#3baea0] text-white shadow-xs"
+                  : "bg-[#f4fbf9] text-[#1f6f78] hover:bg-[#dcf5eb] border border-[#93e4c1]/40"
               }`}
             >
-              {s}
+              {st}
             </button>
           ))}
         </div>
       </div>
 
-      {/* Applications list */}
+      {/* 3. Applications Grid / List */}
       {loading ? (
-        <div className="py-12 text-center text-xs text-[#8491A7]">Loading applications...</div>
+        <div className="space-y-4">
+          {[1, 2, 3].map((i) => (
+            <div key={i} className="h-32 rounded-3xl border border-[#93e4c1]/30 bg-white p-6 skeleton-shimmer" />
+          ))}
+        </div>
       ) : filtered.length === 0 ? (
-        <div className="bg-white rounded-3xl border border-[#DCE4F0] p-12 text-center space-y-3">
-          <FileText className="w-10 h-10 text-[#8491A7] mx-auto" />
-          <p className="text-sm font-bold text-[#111A33]">No Applications Found</p>
-          <p className="text-xs text-[#8491A7]">Start by submitting your first counselling application.</p>
-          <div className="pt-2">
-            <Link
-              href="/student/applications/new"
-              className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#5B5CE2] text-white text-xs font-bold rounded-xl"
-            >
-              <PlusCircle className="w-4 h-4" />
-              <span>Apply Now</span>
-            </Link>
+        <div className="bg-white rounded-3xl border border-[#93e4c1]/40 p-12 text-center space-y-4 shadow-sm">
+          <div className="w-16 h-16 rounded-full bg-[#dcf5eb] text-[#3baea0] flex items-center justify-center mx-auto border border-[#93e4c1]">
+            <FileText className="w-8 h-8" />
           </div>
+          <div className="space-y-1.5 max-w-sm mx-auto">
+            <h3 className="text-base font-black text-[#1f6f78]">No applications found</h3>
+            <p className="text-xs text-slate-500 leading-relaxed">
+              {search || statusFilter !== "all"
+                ? "No choice applications match your current filters. Try resetting your search."
+                : "You have not submitted any medical counselling choice applications yet."}
+            </p>
+          </div>
+          {!(search || statusFilter !== "all") && (
+            <div className="pt-2">
+              <Link
+                href="/student/applications/new"
+                className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-[#3baea0] hover:bg-[#118a7e] text-white text-xs font-bold shadow-md shadow-[#3baea0]/25 transition cursor-pointer"
+              >
+                <PlusCircle className="w-4 h-4" />
+                <span>Submit Your First Choice</span>
+              </Link>
+            </div>
+          )}
         </div>
       ) : (
-        <div className="space-y-3">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
           {filtered.map((app) => (
             <div
               key={app._id}
-              className="bg-white rounded-2xl border border-[#DCE4F0] p-5 shadow-xs hover:border-[#5B5CE2] transition flex flex-col md:flex-row md:items-center justify-between gap-4"
+              className="bg-white rounded-3xl border border-[#93e4c1]/40 p-6 shadow-sm hover:shadow-md hover:border-[#3baea0] transition-all flex flex-col justify-between group space-y-4"
             >
-              <div className="space-y-1.5">
-                <div className="flex items-center gap-2">
-                  <span className="font-mono text-xs font-bold text-[#111A33] bg-[#F5F8FC] border border-[#DCE4F0] px-2 py-0.5 rounded">
-                    {app.applicationNo || "APP-PENDING"}
-                  </span>
+              <div className="space-y-3">
+                {/* Header row: App No & Status */}
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono text-xs font-black text-[#1f6f78] bg-[#f4fbf9] px-3 py-1 rounded-full border border-[#93e4c1]/60">
+                      {app.applicationNo || "APP-2026"}
+                    </span>
+                    <span className="text-[11px] text-[#118a7e] font-bold">Round 1</span>
+                  </div>
                   <StatusBadge status={app.status} />
-                  <span className="text-[11px] text-[#8491A7] flex items-center gap-1">
-                    <Calendar className="w-3 h-3" />
-                    <span>{app.createdAt ? new Date(app.createdAt).toLocaleDateString() : "Active"}</span>
-                  </span>
                 </div>
-                <h3 className="text-base font-bold text-[#111A33]">
-                  {app.college?.name || "Medical College"}
-                </h3>
-                <p className="text-xs text-[#8491A7]">
-                  {app.university?.name || "University"} • {app.degree?.name || "MBBS"}
-                </p>
+
+                {/* College Info */}
+                <div className="flex items-start gap-3 pt-1">
+                  <div className="w-10 h-10 rounded-2xl bg-[#dcf5eb] border border-[#93e4c1] flex items-center justify-center shrink-0 text-[#3baea0]">
+                    <Building2 className="w-5 h-5" />
+                  </div>
+                  <div className="min-w-0">
+                    <h3 className="font-black text-[#1f6f78] text-sm group-hover:text-[#3baea0] transition-colors truncate">
+                      {app.college?.name || "Medical College Preference"}
+                    </h3>
+                    <p className="text-xs text-slate-500 truncate mt-0.5">
+                      {app.university?.name || "State Medical Directorate"}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Course & Degree metadata */}
+                <div className="grid grid-cols-2 gap-3 pt-2">
+                  <div className="bg-[#f4fbf9] border border-[#93e4c1]/40 rounded-2xl p-3">
+                    <span className="text-[10px] font-extrabold text-[#118a7e] uppercase tracking-wider block">
+                      Degree Program
+                    </span>
+                    <span className="text-xs font-black text-[#1f6f78] line-clamp-1 mt-0.5">
+                      {app.degree?.name || app.course?.name || "MBBS"}
+                    </span>
+                  </div>
+
+                  <div className="bg-[#f4fbf9] border border-[#93e4c1]/40 rounded-2xl p-3">
+                    <span className="text-[10px] font-extrabold text-[#118a7e] uppercase tracking-wider block">
+                      Allotment Quota
+                    </span>
+                    <span className="text-xs font-extrabold text-[#3baea0] line-clamp-1 mt-0.5">
+                      {app.quota || "All India 15%"}
+                    </span>
+                  </div>
+                </div>
               </div>
 
-              <div className="flex items-center justify-end">
+              {/* Action Footer */}
+              <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
+                <span className="text-slate-400 flex items-center gap-1.5 font-medium">
+                  <Calendar className="w-3.5 h-3.5 text-slate-400" />
+                  <span>
+                    {app.createdAt ? new Date(app.createdAt).toLocaleDateString("en-IN") : "Today"}
+                  </span>
+                </span>
+
                 <Link
                   href={`/student/applications/${app._id}`}
-                  className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-lg bg-[#F5F8FC] hover:bg-[#5B5CE2] text-xs font-bold text-[#25334D] hover:text-white border border-[#DCE4F0] transition"
+                  className="inline-flex items-center gap-1 font-bold text-[#3baea0] hover:text-[#118a7e] group-hover:translate-x-0.5 transition"
                 >
-                  <span>View Dossier</span>
-                  <ChevronRight className="w-3.5 h-3.5" />
+                  <span>View Allotment Dossier</span>
+                  <ChevronRight className="w-4 h-4" />
                 </Link>
               </div>
             </div>

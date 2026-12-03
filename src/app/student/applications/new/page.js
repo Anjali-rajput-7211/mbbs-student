@@ -15,7 +15,7 @@ import {
   Sparkles,
 } from "lucide-react";
 
-const API = "http://localhost:5000";
+const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
 function CreateApplicationContent() {
   const router = useRouter();
@@ -51,7 +51,10 @@ function CreateApplicationContent() {
   const [successMsg, setSuccessMsg] = useState("");
 
   const getAuthHeaders = () => {
-    const token = localStorage.getItem("token");
+    const token =
+      typeof window !== "undefined"
+        ? localStorage.getItem("token") || localStorage.getItem("student_token")
+        : "";
     return {
       headers: {
         Authorization: `Bearer ${token}`,
@@ -66,7 +69,7 @@ function CreateApplicationContent() {
         setLoading(true);
 
         // Prepopulate student from localStorage
-        const stored = localStorage.getItem("user");
+        const stored = typeof window !== "undefined" ? localStorage.getItem("user") : null;
         if (stored) {
           try {
             const u = JSON.parse(stored);
@@ -159,7 +162,7 @@ function CreateApplicationContent() {
         setSuccessMsg("Application submitted successfully! Redirecting...");
         setTimeout(() => {
           router.push("/student/applications");
-        }, 1500);
+        }, 1200);
       } else {
         setErrorMsg(res.data?.message || "Failed to submit application.");
       }
@@ -175,54 +178,61 @@ function CreateApplicationContent() {
 
   return (
     <div className="max-w-3xl mx-auto space-y-6">
-      {/* Banner */}
-      <div className="bg-white rounded-3xl border border-[#DCE4F0] p-6 shadow-xs flex items-center justify-between">
-        <div>
-          <h1 className="text-xl font-bold text-[#111A33]">Create Counselling Application</h1>
-          <p className="text-xs text-[#8491A7] mt-0.5">
-            Select University → Medical College → Degree → Stream.
+      {/* Curved Mint Hero Header matching HealthPlus Medical UI */}
+      <div className="rounded-[32px] bg-gradient-to-r from-[#dcf5eb] via-[#edf9f5] to-[#c5f0df] border border-[#93e4c1]/60 p-6 sm:p-8 shadow-sm flex items-center justify-between gap-4 relative overflow-hidden">
+        <div className="relative z-10 space-y-1">
+          <div className="flex items-center gap-2">
+            <Link
+              href="/student/applications"
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-white text-[#118a7e] hover:bg-[#3baea0] hover:text-white transition shadow-2xs border border-[#93e4c1]/50 cursor-pointer"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>Back to List</span>
+            </Link>
+          </div>
+          <h1 className="text-xl sm:text-2xl font-black text-[#1f6f78] tracking-tight">
+            Create Choice Application
+          </h1>
+          <p className="text-xs text-[#118a7e] font-medium leading-relaxed">
+            Submit your priority preferences: University → Medical College → Degree → Stream.
           </p>
         </div>
-        <Link
-          href="/student/applications"
-          className="text-xs font-bold text-[#5B5CE2] hover:underline"
-        >
-          Cancel
-        </Link>
       </div>
 
       {errorMsg && (
-        <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 flex items-center gap-2">
+        <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-xs text-rose-700 flex items-center gap-2.5 font-medium">
           <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
           <span>{errorMsg}</span>
         </div>
       )}
 
       {successMsg && (
-        <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-700 flex items-center gap-2">
-          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+        <div className="p-4 rounded-2xl bg-[#dcf5eb] border border-[#93e4c1] text-xs text-[#118a7e] flex items-center gap-2.5 font-bold">
+          <CheckCircle2 className="w-4 h-4 text-[#3baea0] shrink-0" />
           <span>{successMsg}</span>
         </div>
       )}
 
       <form onSubmit={handleSubmit} className="space-y-6">
         {/* Step 1: Academic Hierarchy */}
-        <div className="bg-white rounded-3xl border border-[#DCE4F0] p-6 space-y-4 shadow-xs">
-          <div className="flex items-center gap-2 pb-3 border-b border-[#DCE4F0]">
-            <Building2 className="w-4 h-4 text-[#5B5CE2]" />
-            <h2 className="text-sm font-bold text-[#111A33]">1. Select College & Course</h2>
+        <div className="bg-white rounded-3xl border border-[#93e4c1]/40 p-6 sm:p-7 space-y-4 shadow-sm">
+          <div className="flex items-center gap-2 pb-3 border-b border-slate-100">
+            <div className="w-7 h-7 rounded-full bg-[#93e4c1]/30 text-[#118a7e] flex items-center justify-center">
+              <Building2 className="w-4 h-4" />
+            </div>
+            <h2 className="text-sm font-bold text-[#1f6f78]">1. Select College & Course</h2>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-bold text-[#25334D] uppercase tracking-wider mb-1">
+              <label className="block text-xs font-bold text-[#1f6f78] uppercase tracking-wider mb-1.5">
                 University *
               </label>
               <select
                 required
                 value={selectedUniversity}
                 onChange={(e) => setSelectedUniversity(e.target.value)}
-                className="w-full px-3 py-2 bg-[#F5F8FC] border border-[#DCE4F0] rounded-xl text-xs font-medium"
+                className="w-full px-4 py-2.5 bg-[#f4fbf9] border border-[#93e4c1]/50 rounded-2xl text-xs text-slate-800 font-medium focus:bg-white focus:border-[#3baea0] outline-none transition"
               >
                 <option value="">Select University</option>
                 {universities.map((u) => (
@@ -234,14 +244,14 @@ function CreateApplicationContent() {
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-[#25334D] uppercase tracking-wider mb-1">
+              <label className="block text-xs font-bold text-[#1f6f78] uppercase tracking-wider mb-1.5">
                 Medical College *
               </label>
               <select
                 required
                 value={selectedCollege}
                 onChange={(e) => setSelectedCollege(e.target.value)}
-                className="w-full px-3 py-2 bg-[#F5F8FC] border border-[#DCE4F0] rounded-xl text-xs font-medium"
+                className="w-full px-4 py-2.5 bg-[#f4fbf9] border border-[#93e4c1]/50 rounded-2xl text-xs text-slate-800 font-medium focus:bg-white focus:border-[#3baea0] outline-none transition"
               >
                 <option value="">Select College</option>
                 {colleges.map((c) => (
@@ -253,14 +263,14 @@ function CreateApplicationContent() {
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-[#25334D] uppercase tracking-wider mb-1">
+              <label className="block text-xs font-bold text-[#1f6f78] uppercase tracking-wider mb-1.5">
                 Degree *
               </label>
               <select
                 required
                 value={selectedDegree}
                 onChange={(e) => setSelectedDegree(e.target.value)}
-                className="w-full px-3 py-2 bg-[#F5F8FC] border border-[#DCE4F0] rounded-xl text-xs font-medium"
+                className="w-full px-4 py-2.5 bg-[#f4fbf9] border border-[#93e4c1]/50 rounded-2xl text-xs text-slate-800 font-medium focus:bg-white focus:border-[#3baea0] outline-none transition"
               >
                 <option value="">Select Degree</option>
                 {degrees.map((d) => (
@@ -272,14 +282,14 @@ function CreateApplicationContent() {
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-[#25334D] uppercase tracking-wider mb-1">
+              <label className="block text-xs font-bold text-[#1f6f78] uppercase tracking-wider mb-1.5">
                 Stream *
               </label>
               <select
                 required
                 value={selectedStream}
                 onChange={(e) => setSelectedStream(e.target.value)}
-                className="w-full px-3 py-2 bg-[#F5F8FC] border border-[#DCE4F0] rounded-xl text-xs font-medium"
+                className="w-full px-4 py-2.5 bg-[#f4fbf9] border border-[#93e4c1]/50 rounded-2xl text-xs text-slate-800 font-medium focus:bg-white focus:border-[#3baea0] outline-none transition"
               >
                 <option value="">Select Stream</option>
                 {streams.map((s) => (
@@ -293,15 +303,17 @@ function CreateApplicationContent() {
         </div>
 
         {/* Step 2: Candidate Details */}
-        <div className="bg-white rounded-3xl border border-[#DCE4F0] p-6 space-y-4 shadow-xs">
-          <div className="flex items-center gap-2 pb-3 border-b border-[#DCE4F0]">
-            <Award className="w-4 h-4 text-[#5B5CE2]" />
-            <h2 className="text-sm font-bold text-[#111A33]">2. Candidate NEET Score & Category</h2>
+        <div className="bg-white rounded-3xl border border-[#93e4c1]/40 p-6 sm:p-7 space-y-4 shadow-sm">
+          <div className="flex items-center gap-2 pb-3 border-b border-slate-100">
+            <div className="w-7 h-7 rounded-full bg-[#93e4c1]/30 text-[#118a7e] flex items-center justify-center">
+              <Award className="w-4 h-4" />
+            </div>
+            <h2 className="text-sm font-bold text-[#1f6f78]">2. Candidate NEET Standing & Category</h2>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
-              <label className="block text-xs font-bold text-[#25334D] uppercase tracking-wider mb-1">
+              <label className="block text-xs font-bold text-[#1f6f78] uppercase tracking-wider mb-1.5">
                 NEET Roll No *
               </label>
               <input
@@ -310,11 +322,11 @@ function CreateApplicationContent() {
                 placeholder="2601098765"
                 value={neetRollNumber}
                 onChange={(e) => setNeetRollNumber(e.target.value)}
-                className="w-full px-3 py-2 bg-[#F5F8FC] border border-[#DCE4F0] rounded-xl text-xs font-mono font-bold"
+                className="w-full px-4 py-2.5 bg-[#f4fbf9] border border-[#93e4c1]/50 rounded-2xl text-xs font-mono font-bold text-slate-800 focus:bg-white focus:border-[#3baea0] outline-none transition"
               />
             </div>
             <div>
-              <label className="block text-xs font-bold text-[#25334D] uppercase tracking-wider mb-1">
+              <label className="block text-xs font-bold text-[#1f6f78] uppercase tracking-wider mb-1.5">
                 Score (Max 720) *
               </label>
               <input
@@ -323,11 +335,11 @@ function CreateApplicationContent() {
                 placeholder="650"
                 value={neetScore}
                 onChange={(e) => setNeetScore(e.target.value)}
-                className="w-full px-3 py-2 bg-[#F5F8FC] border border-[#DCE4F0] rounded-xl text-xs font-mono font-bold"
+                className="w-full px-4 py-2.5 bg-[#f4fbf9] border border-[#93e4c1]/50 rounded-2xl text-xs font-mono font-bold text-slate-800 focus:bg-white focus:border-[#3baea0] outline-none transition"
               />
             </div>
             <div>
-              <label className="block text-xs font-bold text-[#25334D] uppercase tracking-wider mb-1">
+              <label className="block text-xs font-bold text-[#1f6f78] uppercase tracking-wider mb-1.5">
                 AIR Rank
               </label>
               <input
@@ -335,14 +347,14 @@ function CreateApplicationContent() {
                 placeholder="1500"
                 value={neetRank}
                 onChange={(e) => setNeetRank(e.target.value)}
-                className="w-full px-3 py-2 bg-[#F5F8FC] border border-[#DCE4F0] rounded-xl text-xs font-mono font-bold"
+                className="w-full px-4 py-2.5 bg-[#f4fbf9] border border-[#93e4c1]/50 rounded-2xl text-xs font-mono font-bold text-slate-800 focus:bg-white focus:border-[#3baea0] outline-none transition"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-bold text-[#25334D] uppercase tracking-wider mb-1">
+              <label className="block text-xs font-bold text-[#1f6f78] uppercase tracking-wider mb-1.5">
                 Applicant Name *
               </label>
               <input
@@ -350,17 +362,17 @@ function CreateApplicationContent() {
                 required
                 value={studentName}
                 onChange={(e) => setStudentName(e.target.value)}
-                className="w-full px-3 py-2 bg-[#F5F8FC] border border-[#DCE4F0] rounded-xl text-xs font-medium"
+                className="w-full px-4 py-2.5 bg-[#f4fbf9] border border-[#93e4c1]/50 rounded-2xl text-xs font-bold text-slate-800 focus:bg-white focus:border-[#3baea0] outline-none transition"
               />
             </div>
             <div>
-              <label className="block text-xs font-bold text-[#25334D] uppercase tracking-wider mb-1">
+              <label className="block text-xs font-bold text-[#1f6f78] uppercase tracking-wider mb-1.5">
                 Category *
               </label>
               <select
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
-                className="w-full px-3 py-2 bg-[#F5F8FC] border border-[#DCE4F0] rounded-xl text-xs font-medium"
+                className="w-full px-4 py-2.5 bg-[#f4fbf9] border border-[#93e4c1]/50 rounded-2xl text-xs font-bold text-slate-800 focus:bg-white focus:border-[#3baea0] outline-none transition"
               >
                 <option value="General">General (UR)</option>
                 <option value="OBC">OBC-NCL</option>
@@ -372,22 +384,22 @@ function CreateApplicationContent() {
           </div>
         </div>
 
-        <div className="flex justify-end gap-3">
+        <div className="flex items-center justify-end gap-3 pt-2">
           <Link
             href="/student/applications"
-            className="px-5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-[#25334D]"
+            className="px-6 py-2.5 rounded-full bg-white hover:bg-[#dcf5eb] text-xs font-bold text-[#1f6f78] border border-[#93e4c1]/60 transition"
           >
             Cancel
           </Link>
           <button
             type="submit"
             disabled={submitting}
-            className="flex items-center gap-2 px-6 py-2.5 rounded-xl bg-[#5B5CE2] hover:bg-[#494acc] text-white text-xs font-bold shadow-xs cursor-pointer disabled:opacity-60"
+            className="inline-flex items-center gap-2 px-8 py-3 rounded-full bg-[#3baea0] hover:bg-[#118a7e] text-white text-xs font-bold shadow-md shadow-[#3baea0]/25 transition cursor-pointer active:scale-95 disabled:opacity-60"
           >
             {submitting ? (
               <>
                 <Loader2 className="w-4 h-4 animate-spin" />
-                <span>Submitting...</span>
+                <span>Submitting Choice...</span>
               </>
             ) : (
               <>
@@ -404,7 +416,7 @@ function CreateApplicationContent() {
 
 export default function CreateApplicationPage() {
   return (
-    <Suspense fallback={<div className="p-8 text-center text-xs text-[#8491A7]">Loading form...</div>}>
+    <Suspense fallback={<div className="p-8 text-center text-xs font-bold text-slate-400">Loading form...</div>}>
       <CreateApplicationContent />
     </Suspense>
   );

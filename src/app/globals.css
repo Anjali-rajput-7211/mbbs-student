@@ -1,48 +1,235 @@
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800;900&family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap');
 @import "tailwindcss";
 
+@theme {
+  --font-sans: 'Plus Jakarta Sans', Inter, sans-serif;
+  --font-data: Inter, sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+
+  /* Official 4-Color Palette: #93e4c1, #3baea0, #118a7e, #1f6f78 */
+  --color-brand-50: #f0fbf7;
+  --color-brand-100: #dcf5eb;
+  --color-brand-200: #b9eed8;
+  --color-brand-300: #93e4c1;
+  --color-brand-400: #62d0b5;
+  --color-brand-500: #3baea0;
+  --color-brand-600: #118a7e;
+  --color-brand-700: #1f6f78;
+  --color-brand-800: #195860;
+  --color-brand-900: #134248;
+  --color-brand-950: #0d2c30;
+
+  --color-indigo-50: #f0fbf7;
+  --color-indigo-100: #dcf5eb;
+  --color-indigo-200: #b9eed8;
+  --color-indigo-300: #93e4c1;
+  --color-indigo-400: #62d0b5;
+  --color-indigo-500: #3baea0;
+  --color-indigo-600: #3baea0;
+  --color-indigo-700: #118a7e;
+  --color-indigo-800: #1f6f78;
+  --color-indigo-900: #134248;
+  --color-indigo-950: #0d2c30;
+
+  --color-blue-50: #f0fbf7;
+  --color-blue-100: #dcf5eb;
+  --color-blue-200: #b9eed8;
+  --color-blue-300: #93e4c1;
+  --color-blue-400: #62d0b5;
+  --color-blue-500: #3baea0;
+  --color-blue-600: #3baea0;
+  --color-blue-700: #118a7e;
+  --color-blue-800: #1f6f78;
+  --color-blue-900: #134248;
+  --color-blue-950: #0d2c30;
+}
+
+/* =========================================================================
+   MEDCOUNSEL PREMIUM MEDICAL SAAS DESIGN SYSTEM
+   Standardized palette, typography, glassmorphism, and elevation tokens
+   ========================================================================= */
+
 :root {
-  --navy: #111A33;
-  --indigo: #5B5CE2;
-  --blue: #3B82F6;
-  --bg-main: #F5F8FC;
-  --text-primary: #25334D;
-  --text-secondary: #8491A7;
-  --border-color: #DCE4F0;
+  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-data: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+
+  /* The 4 Official System Colors */
+  --first-color: #93e4c1;
+  --second-color: #3baea0;
+  --third-color: #118a7e;
+  --fourth-color: #1f6f78;
+
+  /* Semantic Theme Tokens */
+  --midnight-navy: #1f6f78;
+  --deep-navy: #118a7e;
+  --royal-blue: #3baea0;
+  --electric-indigo: #3baea0;
+  --soft-violet: #93e4c1;
+
+  --bg-main: #f4fbf9;
+  --bg-card: #FFFFFF;
+  --bg-soft-blue: #dcf5eb;
+  --bg-sidebar: #1f6f78;
+
+  --text-primary: #1f6f78;
+  --text-secondary: #118a7e;
+  --text-muted: #648488;
+
+  --accent-success: #118a7e;
+  --accent-warning: #F59E0B;
+  --accent-danger: #EF4444;
+  --accent-info: #3baea0;
+
+  /* Standard token aliases */
+  --color-primary-navy: #1f6f78;
+  --color-secondary-navy: #118a7e;
+  --color-primary-indigo: #3baea0;
+  --color-accent-blue: #3baea0;
+  --color-page-bg: #f4fbf9;
+  --color-card-bg: #FFFFFF;
+  --color-main-text: #1f6f78;
+  --color-secondary-text: #118a7e;
+  --color-muted-text: #648488;
+  --color-border: #93e4c1;
+  --color-border-subtle: #dcf5eb;
+  --color-success: #118a7e;
+  --color-warning: #F59E0B;
+  --color-error: #EF4444;
+
+  --navy: #1f6f78;
+  --indigo: #3baea0;
+  --blue: #3baea0;
+  --border-color: #93e4c1;
+}
+
+/* User Specific Color Utility Classes */
+.first-color { background-color: #93e4c1; }
+.second-color { background-color: #3baea0; }
+.third-color { background-color: #118a7e; }
+.fourth-color { background-color: #1f6f78; }
+.text-first-color { color: #93e4c1; }
+.text-second-color { color: #3baea0; }
+.text-third-color { color: #118a7e; }
+.text-fourth-color { color: #1f6f78; }
+.border-first-color { border-color: #93e4c1; }
+.border-second-color { border-color: #3baea0; }
+.border-third-color { border-color: #118a7e; }
+.border-fourth-color { border-color: #1f6f78; }
+
+html {
+  font-size: 16px;
+  scroll-behavior: smooth;
+  -webkit-text-size-adjust: 100%;
 }
 
 body {
-  background-color: #F5F8FC;
-  color: #25334D;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  font-family: var(--font-sans);
+  background-color: var(--color-page-bg);
+  color: var(--color-main-text);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  line-height: 1.55;
   margin: 0;
   padding: 0;
   min-height: 100vh;
 }
 
-/* Custom Scrollbar */
-::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
-}
-::-webkit-scrollbar-track {
-  background: #F5F8FC;
-}
-::-webkit-scrollbar-thumb {
-  background: #DCE4F0;
-  border-radius: 4px;
-}
-::-webkit-scrollbar-thumb:hover {
-  background: #8491A7;
+/* Number & Metric Typography */
+.font-mono-numbers {
+  font-family: var(--font-data);
+  font-feature-settings: 'tnum' on, 'lnum' on;
 }
 
-/* Glassmorphism and Card Hover utilities */
-.portal-card {
-  background-color: #FFFFFF;
-  border: 1px solid #DCE4F0;
-  border-radius: 1rem;
-  transition: all 0.2s ease-in-out;
+/* Sleek Medical Scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
 }
-.portal-card:hover {
-  border-color: #5B5CE2;
-  box-shadow: 0 10px 25px -5px rgba(91, 92, 226, 0.08);
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #93e4c1;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #3baea0;
+}
+
+/* Clean Medical Card Elevation & Smooth Hover */
+.saas-card {
+  background-color: #FFFFFF;
+  border: 1px solid rgba(147, 228, 193, 0.4);
+  border-radius: 1.5rem;
+  box-shadow: 0 1px 3px 0 rgba(31, 111, 120, 0.04), 0 1px 2px -1px rgba(31, 111, 120, 0.03);
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.saas-card:hover {
+  border-color: #3baea0;
+  box-shadow: 0 12px 28px -6px rgba(31, 111, 120, 0.08), 0 4px 10px -2px rgba(31, 111, 120, 0.03);
+  transform: translateY(-1.5px);
+}
+
+.med-card {
+  background-color: #ffffff;
+  border: 1px solid rgba(147, 228, 193, 0.4);
+  border-radius: 1.5rem;
+  box-shadow: 0 2px 6px -1px rgba(31, 111, 120, 0.05);
+}
+
+/* Rounded Pill Button Style */
+.btn-pill {
+  border-radius: 9999px;
+  background-color: #3baea0;
+  color: #ffffff;
+  font-weight: 700;
+  padding: 0.75rem 1.5rem;
+  box-shadow: 0 4px 14px 0 rgba(59, 174, 160, 0.25);
+  transition: all 0.2s ease;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+.btn-pill:hover {
+  background-color: #118a7e;
+  box-shadow: 0 6px 20px 0 rgba(17, 138, 126, 0.3);
+}
+
+/* Subtle Shimmer Skeleton */
+@keyframes shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.skeleton-shimmer {
+  background: linear-gradient(90deg, #edf9f5 25%, #dcf5eb 50%, #edf9f5 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.5s infinite;
+}
+
+/* Glass Floating Element */
+.glass-panel {
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(147, 228, 193, 0.5);
+}
+
+
+/* Glass Floating Element */
+.glass-panel {
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(147, 228, 193, 0.5);
 }

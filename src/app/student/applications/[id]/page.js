@@ -3,7 +3,7 @@
 import React, { useState, useEffect, Suspense } from "react";
 import axios from "axios";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import StatusBadge from "@/components/ui/StatusBadge";
 import {
   FileText,
@@ -14,12 +14,21 @@ import {
   Printer,
   CheckCircle2,
   Clock,
+  ShieldCheck,
+  MapPin,
+  Mail,
+  Phone,
+  User,
+  GraduationCap,
+  Sparkles,
+  AlertTriangle,
 } from "lucide-react";
 
-const API = "http://localhost:5000";
+const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
 function ApplicationDetailsContent() {
   const params = useParams();
+  const router = useRouter();
   const id = params?.id;
 
   const [application, setApplication] = useState(null);
@@ -27,56 +36,94 @@ function ApplicationDetailsContent() {
   const [errorMsg, setErrorMsg] = useState("");
 
   const getAuthHeaders = () => {
-    const token = localStorage.getItem("token");
-    return {
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
-    };
+    if (typeof window === "undefined") return { headers: {} };
+    const token =
+      localStorage.getItem("token") || localStorage.getItem("student_token");
+    return token
+      ? { headers: { Authorization: `Bearer ${token}` } }
+      : { headers: {} };
   };
 
   useEffect(() => {
     if (!id) return;
 
+    let isMounted = true;
+
     const fetchApp = async () => {
       try {
         setLoading(true);
-        const res = await axios.get(`${API}/getApplicationById/${id}`, getAuthHeaders());
-        if (res.data && res.data.success) {
+        setErrorMsg("");
+
+        const res = await axios.get(
+          `${API}/getApplicationById/${id}`,
+          getAuthHeaders()
+        );
+
+        if (!isMounted) return;
+
+        if (res.data && res.data.success && res.data.data) {
           setApplication(res.data.data);
         } else {
-          setErrorMsg("Application not found.");
+          setErrorMsg(res.data?.message || "Application not found.");
         }
       } catch (err) {
-        console.error("Fetch application error:", err);
-        setErrorMsg("Failed to load application details.");
+        if (!isMounted) return;
+
+        if (err?.response?.status === 401) {
+          router.push("/login?session=expired");
+          return;
+        }
+
+        if (err?.response?.status === 403) {
+          setErrorMsg("Access to this application dossier is restricted to the applicant or admissions authority.");
+          return;
+        }
+
+        const msg =
+          err?.response?.data?.message ||
+          "Failed to load application details. Please verify your connection.";
+        setErrorMsg(msg);
       } finally {
-        setLoading(false);
+        if (isMounted) setLoading(false);
       }
     };
 
     fetchApp();
-  }, [id]);
+
+    return () => {
+      isMounted = false;
+    };
+  }, [id, router]);
 
   if (loading) {
     return (
-      <div className="bg-white rounded-3xl border border-[#DCE4F0] p-16 text-center text-xs text-[#8491A7]">
-        Loading application details...
+      <div className="bg-white rounded-3xl border border-[#93e4c1]/40 p-16 text-center space-y-4 shadow-sm max-w-4xl mx-auto">
+        <div className="w-10 h-10 border-3 border-[#3baea0] border-t-transparent rounded-full animate-spin mx-auto" />
+        <p className="text-xs font-bold text-[#1f6f78]">
+          Loading candidate counselling dossier...
+        </p>
       </div>
     );
   }
 
   if (errorMsg || !application) {
     return (
-      <div className="bg-white rounded-3xl border border-rose-200 p-12 text-center space-y-4 max-w-md mx-auto">
-        <FileText className="w-10 h-10 text-rose-500 mx-auto" />
-        <p className="text-sm font-bold text-[#111A33]">{errorMsg || "Application Not Found"}</p>
+      <div className="bg-white rounded-3xl border border-rose-200 p-10 text-center space-y-5 max-w-md mx-auto shadow-sm">
+        <div className="w-14 h-14 rounded-full bg-rose-50 text-rose-500 flex items-center justify-center mx-auto border border-rose-200">
+          <AlertTriangle className="w-7 h-7" />
+        </div>
+        <div>
+          <h2 className="text-base font-black text-[#1f6f78]">
+            {errorMsg.includes("Forbidden") ? "Access Restricted" : "Application Not Found"}
+          </h2>
+          <p className="text-xs text-slate-500 mt-1.5 leading-relaxed">{errorMsg}</p>
+        </div>
         <Link
           href="/student/applications"
-          className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#5B5CE2] text-white text-xs font-bold rounded-xl"
+          className="inline-flex items-center gap-2 px-6 py-2.5 bg-[#3baea0] hover:bg-[#118a7e] text-white text-xs font-bold rounded-full transition shadow-md shadow-[#3baea0]/25 cursor-pointer"
         >
           <ArrowLeft className="w-4 h-4" />
-          <span>Back to Applications</span>
+          <span>Return to My Applications</span>
         </Link>
       </div>
     );
@@ -90,6 +137,7 @@ function ApplicationDetailsContent() {
     college,
     degree,
     stream,
+    specialization,
     studentName,
     studentEmail,
     studentPhone,
@@ -97,133 +145,303 @@ function ApplicationDetailsContent() {
     neetScore,
     neetRank,
     category,
+    quota,
+    remarks,
   } = application;
+
+  const isVerified = status === "verified" || status === "allotted" || status === "admitted" || status === "approved";
+  const isAllotted = status === "allotted" || status === "admitted" || status === "approved";
 
   return (
     <div className="max-w-4xl mx-auto space-y-6">
-      {/* Header */}
-      <div className="bg-white rounded-3xl border border-[#DCE4F0] p-6 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2">
+      {/* 1. Curved Mint Hero Container matching HealthPlus Medical UI */}
+      <div className="rounded-[32px] bg-gradient-to-r from-[#dcf5eb] via-[#edf9f5] to-[#c5f0df] border border-[#93e4c1]/60 p-6 sm:p-8 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-5 relative overflow-hidden">
+        {/* Subtle decorative glow circles */}
+        <div className="absolute top-0 right-10 w-48 h-48 bg-[#3baea0]/10 rounded-full blur-2xl pointer-events-none" />
+        
+        <div className="relative z-10 space-y-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Link
               href="/student/applications"
-              className="p-1 rounded-lg text-[#8491A7] hover:text-[#111A33]"
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-white text-[#118a7e] hover:bg-[#3baea0] hover:text-white transition shadow-2xs border border-[#93e4c1]/50 cursor-pointer"
             >
-              <ArrowLeft className="w-4 h-4" />
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>Applications</span>
             </Link>
-            <span className="font-mono text-xs font-bold text-[#111A33] bg-[#F5F8FC] border border-[#DCE4F0] px-2 py-0.5 rounded">
+            <span className="text-slate-300">/</span>
+            <span className="font-mono text-xs font-black text-[#1f6f78] bg-white/90 border border-[#93e4c1]/60 px-3 py-0.5 rounded-full">
               {applicationNo || "APP-PENDING"}
             </span>
             <StatusBadge status={status} />
           </div>
-          <h1 className="text-xl font-bold text-[#111A33] mt-1">Counselling Application Dossier</h1>
-          <p className="text-xs text-[#8491A7]">
-            Submitted: {createdAt ? new Date(createdAt).toLocaleDateString() : "Active"}
+
+          <h1 className="text-xl sm:text-2xl font-black text-[#1f6f78] tracking-tight">
+            Counselling Allotment Dossier
+          </h1>
+          <p className="text-xs text-[#118a7e] font-semibold flex items-center gap-2">
+            <Calendar className="w-3.5 h-3.5 inline" />
+            <span>
+              Filed on:{" "}
+              <strong className="text-[#1f6f78]">
+                {createdAt ? new Date(createdAt).toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" }) : "Active"}
+              </strong>
+            </span>
           </p>
         </div>
 
-        <button
-          onClick={() => window.print()}
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-[#DCE4F0] text-xs font-bold text-[#25334D] hover:border-[#5B5CE2] transition cursor-pointer"
-        >
-          <Printer className="w-4 h-4 text-[#5B5CE2]" />
-          <span>Print Summary</span>
-        </button>
+        <div className="flex items-center gap-2.5 relative z-10">
+          <button
+            onClick={() => window.print()}
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#3baea0] hover:bg-[#118a7e] text-white text-xs font-bold transition shadow-md shadow-[#3baea0]/25 cursor-pointer active:scale-95"
+          >
+            <Printer className="w-4 h-4" />
+            <span>Print Dossier</span>
+          </button>
+        </div>
       </div>
 
-      {/* Lifecycle */}
-      <div className="bg-white rounded-3xl border border-[#DCE4F0] p-6 space-y-3 shadow-xs">
-        <h3 className="text-xs font-bold text-[#8491A7] uppercase tracking-wider">
-          Allotment Lifecycle
-        </h3>
+      {/* 2. Allotment Lifecycle Tracker */}
+      <div className="bg-white rounded-3xl border border-[#93e4c1]/40 p-6 sm:p-7 space-y-4 shadow-sm">
+        <div className="flex items-center gap-2">
+          <div className="w-7 h-7 rounded-full bg-[#93e4c1]/30 text-[#118a7e] flex items-center justify-center">
+            <Sparkles className="w-4 h-4" />
+          </div>
+          <h3 className="text-xs font-bold text-[#1f6f78] uppercase tracking-wider">
+            Admission Lifecycle Progression
+          </h3>
+        </div>
+
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-          <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 font-bold flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-            <span>Submitted</span>
+          {/* Step 1: Submitted */}
+          <div className="p-3.5 rounded-2xl bg-[#dcf5eb] border border-[#93e4c1] text-[#118a7e] font-bold flex items-center gap-2.5">
+            <CheckCircle2 className="w-4 h-4 text-[#3baea0] shrink-0" />
+            <div>
+              <span className="block text-[11px] font-extrabold text-[#1f6f78]">Step 1</span>
+              <span>Choice Submitted</span>
+            </div>
           </div>
-          <div className={`p-3 rounded-xl border font-bold flex items-center gap-2 ${status === "verified" || status === "allotted" ? "bg-emerald-50 border-emerald-200 text-emerald-800" : "bg-[#F5F8FC] border-[#DCE4F0] text-[#8491A7]"}`}>
-            {status === "verified" || status === "allotted" ? <CheckCircle2 className="w-4 h-4 text-emerald-600" /> : <Clock className="w-4 h-4" />}
-            <span>Verified</span>
+
+          {/* Step 2: Verified */}
+          <div
+            className={`p-3.5 rounded-2xl border font-bold flex items-center gap-2.5 ${
+              isVerified
+                ? "bg-[#dcf5eb] border-[#93e4c1] text-[#118a7e]"
+                : "bg-slate-50 border-slate-200 text-slate-400"
+            }`}
+          >
+            {isVerified ? (
+              <CheckCircle2 className="w-4 h-4 text-[#3baea0] shrink-0" />
+            ) : (
+              <Clock className="w-4 h-4 text-slate-400 shrink-0" />
+            )}
+            <div>
+              <span className="block text-[11px] font-extrabold text-[#1f6f78]">Step 2</span>
+              <span>Verification</span>
+            </div>
           </div>
-          <div className={`p-3 rounded-xl border font-bold flex items-center gap-2 ${status === "verified" || status === "allotted" ? "bg-emerald-50 border-emerald-200 text-emerald-800" : "bg-[#F5F8FC] border-[#DCE4F0] text-[#8491A7]"}`}>
-            {status === "verified" || status === "allotted" ? <CheckCircle2 className="w-4 h-4 text-emerald-600" /> : <Clock className="w-4 h-4" />}
-            <span>Choice Locked</span>
+
+          {/* Step 3: Locked */}
+          <div
+            className={`p-3.5 rounded-2xl border font-bold flex items-center gap-2.5 ${
+              isVerified
+                ? "bg-[#dcf5eb] border-[#93e4c1] text-[#118a7e]"
+                : "bg-slate-50 border-slate-200 text-slate-400"
+            }`}
+          >
+            {isVerified ? (
+              <CheckCircle2 className="w-4 h-4 text-[#3baea0] shrink-0" />
+            ) : (
+              <Clock className="w-4 h-4 text-slate-400 shrink-0" />
+            )}
+            <div>
+              <span className="block text-[11px] font-extrabold text-[#1f6f78]">Step 3</span>
+              <span>Choice Locked</span>
+            </div>
           </div>
-          <div className={`p-3 rounded-xl border font-bold flex items-center gap-2 ${status === "allotted" ? "bg-emerald-50 border-emerald-200 text-emerald-800" : "bg-[#F5F8FC] border-[#DCE4F0] text-[#8491A7]"}`}>
-            {status === "allotted" ? <CheckCircle2 className="w-4 h-4 text-emerald-600" /> : <Clock className="w-4 h-4" />}
-            <span>Seat Allotted</span>
+
+          {/* Step 4: Seat Allotted */}
+          <div
+            className={`p-3.5 rounded-2xl border font-bold flex items-center gap-2.5 ${
+              isAllotted
+                ? "bg-[#dcf5eb] border-[#93e4c1] text-[#118a7e]"
+                : "bg-slate-50 border-slate-200 text-slate-400"
+            }`}
+          >
+            {isAllotted ? (
+              <CheckCircle2 className="w-4 h-4 text-[#3baea0] shrink-0" />
+            ) : (
+              <Clock className="w-4 h-4 text-slate-400 shrink-0" />
+            )}
+            <div>
+              <span className="block text-[11px] font-extrabold text-[#1f6f78]">Step 4</span>
+              <span>Seat Allotted</span>
+            </div>
           </div>
         </div>
       </div>
 
-      {/* College & University Details */}
-      <div className="bg-white rounded-3xl border border-[#DCE4F0] p-6 space-y-4 shadow-xs">
-        <div className="flex items-center gap-2 pb-2 border-b border-[#DCE4F0]">
-          <Building2 className="w-4 h-4 text-[#5B5CE2]" />
-          <h2 className="text-sm font-bold text-[#111A33]">Institution & Degree Choice</h2>
+      {/* 3. Institution & Academic Course Details */}
+      <div className="bg-white rounded-3xl border border-[#93e4c1]/40 p-6 sm:p-7 space-y-4 shadow-sm">
+        <div className="flex items-center gap-2 pb-3 border-b border-slate-100">
+          <div className="w-7 h-7 rounded-full bg-[#93e4c1]/30 text-[#118a7e] flex items-center justify-center">
+            <Building2 className="w-4 h-4" />
+          </div>
+          <h2 className="text-sm font-bold text-[#1f6f78]">
+            Institution & Medical Program Preference
+          </h2>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-          <div className="p-3.5 rounded-xl bg-[#F5F8FC] border border-[#DCE4F0]">
-            <span className="text-[10px] font-bold text-[#8491A7] uppercase block">Medical College</span>
-            <span className="font-bold text-sm text-[#111A33]">{college?.name || "Medical College"}</span>
+          <div className="p-4 rounded-2xl bg-[#f4fbf9] border border-[#93e4c1]/50">
+            <span className="text-[10px] font-extrabold text-[#118a7e] uppercase tracking-wider block">
+              Medical College Choice
+            </span>
+            <span className="font-black text-sm text-[#1f6f78] mt-1 block">
+              {college?.name || "Medical College"}
+            </span>
+            {college?.location?.state && (
+              <span className="text-[11px] text-[#118a7e] mt-1 inline-flex items-center gap-1 font-medium">
+                <MapPin className="w-3 h-3 text-[#3baea0]" />
+                {college.location.city ? `${college.location.city}, ` : ""}
+                {college.location.state}
+              </span>
+            )}
           </div>
-          <div className="p-3.5 rounded-xl bg-[#F5F8FC] border border-[#DCE4F0]">
-            <span className="text-[10px] font-bold text-[#8491A7] uppercase block">University</span>
-            <span className="font-bold text-sm text-[#111A33]">{university?.name || "University"}</span>
+
+          <div className="p-4 rounded-2xl bg-[#f4fbf9] border border-[#93e4c1]/50">
+            <span className="text-[10px] font-extrabold text-[#118a7e] uppercase tracking-wider block">
+              Affiliated Health University
+            </span>
+            <span className="font-black text-sm text-[#1f6f78] mt-1 block">
+              {university?.name || "State Medical University"}
+            </span>
+            {university?.type && (
+              <span className="text-[11px] text-[#3baea0] font-bold uppercase tracking-wider mt-1 block">
+                {university.type}
+              </span>
+            )}
           </div>
-          <div className="p-3.5 rounded-xl bg-[#F5F8FC] border border-[#DCE4F0]">
-            <span className="text-[10px] font-bold text-[#8491A7] uppercase block">Degree Level</span>
-            <span className="font-bold text-sm text-[#111A33]">{degree?.name || "MBBS"}</span>
+
+          <div className="p-4 rounded-2xl bg-[#f4fbf9] border border-[#93e4c1]/50">
+            <span className="text-[10px] font-extrabold text-[#118a7e] uppercase tracking-wider block">
+              Degree / Program
+            </span>
+            <span className="font-black text-sm text-[#1f6f78] mt-1 block">
+              {degree?.name || "MBBS (Bachelor of Medicine & Surgery)"}
+            </span>
+            {degree?.code && (
+              <span className="font-mono text-[11px] text-slate-500 block mt-0.5">
+                Code: {degree.code}
+              </span>
+            )}
           </div>
-          <div className="p-3.5 rounded-xl bg-[#F5F8FC] border border-[#DCE4F0]">
-            <span className="text-[10px] font-bold text-[#8491A7] uppercase block">Stream</span>
-            <span className="font-bold text-sm text-[#111A33]">{stream?.name || "Medicine"}</span>
+
+          <div className="p-4 rounded-2xl bg-[#f4fbf9] border border-[#93e4c1]/50">
+            <span className="text-[10px] font-extrabold text-[#118a7e] uppercase tracking-wider block">
+              Stream / Allotment Quota
+            </span>
+            <span className="font-black text-sm text-[#1f6f78] mt-1 block">
+              {stream?.name || specialization?.name || "Medical Sciences"}
+            </span>
+            {quota && (
+              <span className="text-[11px] text-[#3baea0] font-bold block mt-0.5">
+                Quota: {quota}
+              </span>
+            )}
           </div>
         </div>
       </div>
 
-      {/* Candidate Score */}
-      <div className="bg-white rounded-3xl border border-[#DCE4F0] p-6 space-y-4 shadow-xs">
-        <div className="flex items-center gap-2 pb-2 border-b border-[#DCE4F0]">
-          <Award className="w-4 h-4 text-[#5B5CE2]" />
-          <h2 className="text-sm font-bold text-[#111A33]">Candidate Credentials</h2>
+      {/* 4. Candidate NEET Credentials */}
+      <div className="bg-white rounded-3xl border border-[#93e4c1]/40 p-6 sm:p-7 space-y-4 shadow-sm">
+        <div className="flex items-center gap-2 pb-3 border-b border-slate-100">
+          <div className="w-7 h-7 rounded-full bg-[#93e4c1]/30 text-[#118a7e] flex items-center justify-center">
+            <Award className="w-4 h-4" />
+          </div>
+          <h2 className="text-sm font-bold text-[#1f6f78]">
+            Candidate NEET-UG Standing & Merit
+          </h2>
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-          <div className="p-3 rounded-xl bg-[#F5F8FC] border border-[#DCE4F0]">
-            <span className="text-[10px] font-bold text-[#8491A7] uppercase block">Roll No</span>
-            <span className="font-mono font-bold text-sm text-[#111A33]">{neetRollNumber || "N/A"}</span>
+          <div className="p-3.5 rounded-2xl bg-[#f4fbf9] border border-[#93e4c1]/40">
+            <span className="text-[10px] font-extrabold text-[#118a7e] uppercase tracking-wider block">
+              NEET Roll No
+            </span>
+            <span className="font-mono font-black text-sm text-[#1f6f78] mt-1 block">
+              {neetRollNumber || "N/A"}
+            </span>
           </div>
-          <div className="p-3 rounded-xl bg-[#F5F8FC] border border-[#DCE4F0]">
-            <span className="text-[10px] font-bold text-[#8491A7] uppercase block">NEET Score</span>
-            <span className="font-mono font-bold text-sm text-[#5B5CE2]">{neetScore || "N/A"}</span>
+
+          <div className="p-3.5 rounded-2xl bg-[#dcf5eb] border border-[#93e4c1] text-[#118a7e]">
+            <span className="text-[10px] font-extrabold text-[#118a7e] uppercase tracking-wider block">
+              Score (out of 720)
+            </span>
+            <span className="font-mono font-black text-base text-[#1f6f78] mt-1 block">
+              {neetScore || "N/A"}
+            </span>
           </div>
-          <div className="p-3 rounded-xl bg-[#F5F8FC] border border-[#DCE4F0]">
-            <span className="text-[10px] font-bold text-[#8491A7] uppercase block">AIR Rank</span>
-            <span className="font-mono font-bold text-sm text-[#111A33]">{neetRank ? `#${neetRank}` : "N/A"}</span>
+
+          <div className="p-3.5 rounded-2xl bg-[#f4fbf9] border border-[#93e4c1]/40">
+            <span className="text-[10px] font-extrabold text-[#118a7e] uppercase tracking-wider block">
+              All India Rank (AIR)
+            </span>
+            <span className="font-mono font-black text-sm text-[#3baea0] mt-1 block">
+              {neetRank ? `#${neetRank.toLocaleString()}` : "N/A"}
+            </span>
           </div>
-          <div className="p-3 rounded-xl bg-[#F5F8FC] border border-[#DCE4F0]">
-            <span className="text-[10px] font-bold text-[#8491A7] uppercase block">Category</span>
-            <span className="font-bold text-sm text-[#111A33]">{category || "General"}</span>
+
+          <div className="p-3.5 rounded-2xl bg-[#f4fbf9] border border-[#93e4c1]/40">
+            <span className="text-[10px] font-extrabold text-[#118a7e] uppercase tracking-wider block">
+              Reservation Quota
+            </span>
+            <span className="font-bold text-sm text-[#1f6f78] mt-1 block">
+              {category || "General / Unreserved"}
+            </span>
           </div>
         </div>
 
-        <div className="pt-2 text-xs text-[#8491A7] flex flex-wrap gap-4">
-          <span>Candidate: <strong className="text-[#25334D]">{studentName}</strong></span>
-          <span>•</span>
-          <span>Email: <strong className="text-[#25334D]">{studentEmail}</strong></span>
-          <span>•</span>
-          <span>Phone: <strong className="text-[#25334D]">{studentPhone || "N/A"}</strong></span>
+        <div className="pt-3 border-t border-slate-100 text-xs text-slate-500 flex flex-wrap items-center gap-4">
+          <span className="inline-flex items-center gap-1.5 font-bold text-[#1f6f78]">
+            <User className="w-3.5 h-3.5 text-[#3baea0]" />
+            {studentName || "Candidate"}
+          </span>
+          <span className="text-slate-300">•</span>
+          <span className="inline-flex items-center gap-1.5 text-slate-600">
+            <Mail className="w-3.5 h-3.5 text-slate-400" />
+            {studentEmail || "N/A"}
+          </span>
+          {studentPhone && (
+            <>
+              <span className="text-slate-300">•</span>
+              <span className="inline-flex items-center gap-1.5 text-slate-600">
+                <Phone className="w-3.5 h-3.5 text-slate-400" />
+                {studentPhone}
+              </span>
+            </>
+          )}
         </div>
       </div>
+
+      {remarks && (
+        <div className="p-5 rounded-2xl bg-[#dcf5eb]/80 border border-[#93e4c1] text-[#118a7e] text-xs">
+          <span className="font-extrabold text-[#1f6f78] block mb-1">Counselling Directorate Remarks:</span>
+          <p className="leading-relaxed">{remarks}</p>
+        </div>
+      )}
     </div>
   );
 }
 
 export default function ApplicationDetailsPage() {
   return (
-    <Suspense fallback={<div className="p-8 text-center text-xs text-[#8491A7]">Loading dossier...</div>}>
+    <Suspense
+      fallback={
+        <div className="p-12 text-center text-xs font-bold text-slate-400">
+          Loading application dossier...
+        </div>
+      }
+    >
       <ApplicationDetailsContent />
     </Suspense>
   );

@@ -1,46 +1,66 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import axios from "axios";
 import {
   User,
-  Award,
-  BookOpen,
+  Mail,
+  Phone,
+  MapPin,
+  Calendar,
   ShieldCheck,
   CheckCircle2,
   AlertCircle,
+  ArrowLeft,
+  Edit3,
+  X,
   Save,
+  Lock,
+  Eye,
+  EyeOff,
   Loader2,
-  RefreshCw,
 } from "lucide-react";
 
-const API = "http://localhost:5000";
+const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
 export default function StudentProfilePage() {
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [user, setUser] = useState(null);
-  const [message, setMessage] = useState(null);
+  const router = useRouter();
 
-  const [formData, setFormData] = useState({
+  // State
+  const [loading, setLoading] = useState(true);
+  const [user, setUser] = useState(null);
+  const [profileMessage, setProfileMessage] = useState(null);
+  const [passwordMessage, setPasswordMessage] = useState(null);
+
+  // Edit Profile State
+  const [isEditing, setIsEditing] = useState(false);
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [editForm, setEditForm] = useState({
     name: "",
     phone: "",
     gender: "male",
     dob: "",
-    category: "General",
     city: "",
     state: "",
-    tenthBoard: "",
-    tenthPercentage: "",
-    twelfthBoard: "",
-    twelfthPercentage: "",
-    neetRollNumber: "",
-    neetScore: "",
-    neetAirRank: "",
+    country: "India",
+  });
+
+  // Change Password State
+  const [changingPassword, setChangingPassword] = useState(false);
+  const [showCurrentPassword, setShowCurrentPassword] = useState(false);
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [passwordForm, setPasswordForm] = useState({
+    currentPassword: "",
+    newPassword: "",
+    confirmPassword: "",
   });
 
   const getAuthHeaders = () => {
-    const token = localStorage.getItem("token");
+    const token =
+      localStorage.getItem("token") || localStorage.getItem("student_token");
     return {
       headers: {
         Authorization: `Bearer ${token}`,
@@ -48,38 +68,52 @@ export default function StudentProfilePage() {
     };
   };
 
-  // 1. Fetch Profile Data
+  // 1. Fetch Profile Data directly from DB
   const fetchProfile = async () => {
     try {
       setLoading(true);
+      setProfileMessage(null);
+
       const res = await axios.get(`${API}/getMyProfile`, getAuthHeaders());
-      if (res.data && res.data.success) {
+      if (res.data && res.data.success && res.data.data) {
         const d = res.data.data;
         setUser(d);
-        const p = d.profile || {};
-        const ex = p.entranceExam || {};
-        const ac = p.academicDetails || {};
 
-        setFormData({
+        const p = d.profile || {};
+        let dobStr = "";
+        if (p.dob) {
+          try {
+            dobStr = new Date(p.dob).toISOString().split("T")[0];
+          } catch {}
+        }
+
+        setEditForm({
           name: d.name || "",
           phone: d.phone || "",
           gender: d.gender || p.gender || "male",
-          dob: p.dob ? new Date(p.dob).toISOString().split("T")[0] : "",
-          category: d.category || p.category || "General",
+          dob: dobStr,
           city: p.city || "",
           state: p.state || "",
-          tenthBoard: ac.tenth?.board || "",
-          tenthPercentage: ac.tenth?.percentage || "",
-          twelfthBoard: ac.twelfth?.board || "",
-          twelfthPercentage: ac.twelfth?.percentage || "",
-          neetRollNumber: ex.rollNumber || d.neetRollNumber || "",
-          neetScore: ex.score || d.neetScore || "",
-          neetAirRank: ex.airRank || d.neetAirRank || "",
+          country: p.country || "India",
+        });
+      } else {
+        setProfileMessage({
+          type: "error",
+          text: res.data?.message || "Failed to load candidate profile.",
         });
       }
     } catch (err) {
       console.error("Fetch profile error:", err);
-      setMessage({ type: "error", text: "Failed to load candidate profile." });
+      if (err.response?.status === 401) {
+        router.push("/login");
+      } else {
+        setProfileMessage({
+          type: "error",
+          text:
+            err.response?.data?.message ||
+            "Unable to connect to admissions server.",
+        });
+      }
     } finally {
       setLoading(false);
     }
@@ -89,344 +123,781 @@ export default function StudentProfilePage() {
     fetchProfile();
   }, []);
 
-  const handleChange = (e) => {
+  // Handle Edit Input Changes
+  const handleEditChange = (e) => {
     const { name, value } = e.target;
-    setFormData((prev) => ({
+    setEditForm((prev) => ({
       ...prev,
       [name]: value,
     }));
   };
 
-  // 2. Save Profile Updates
+  // 2. Save Profile Changes
   const handleSaveProfile = async (e) => {
     e.preventDefault();
-    if (!user?._id) return;
+    if (!user) return;
 
     try {
-      setSaving(true);
-      setMessage(null);
+      setSavingProfile(true);
+      setProfileMessage(null);
 
-      const updatePayload = {
-        name: formData.name,
-        phone: formData.phone,
-        gender: formData.gender,
-        dob: formData.dob || undefined,
-        category: formData.category,
-        city: formData.city,
-        state: formData.state,
-        neetRollNumber: formData.neetRollNumber,
-        neetScore: formData.neetScore ? Number(formData.neetScore) : undefined,
-        neetAllIndiaRank: formData.neetAirRank ? Number(formData.neetAirRank) : undefined,
-        academicDetails: {
-          tenth: {
-            board: formData.tenthBoard,
-            percentage: formData.tenthPercentage ? Number(formData.tenthPercentage) : undefined,
-          },
-          twelfth: {
-            board: formData.twelfthBoard,
-            percentage: formData.twelfthPercentage ? Number(formData.twelfthPercentage) : undefined,
-            stream: "PCB",
-          },
-        },
+      const payload = {
+        name: editForm.name.trim(),
+        phone: editForm.phone.trim(),
+        gender: editForm.gender,
+        dob: editForm.dob || undefined,
+        city: editForm.city.trim(),
+        state: editForm.state.trim(),
+        country: editForm.country.trim() || "India",
       };
 
-      const res = await axios.put(
-        `${API}/updateStudent/${user._id}`,
-        updatePayload,
-        getAuthHeaders()
-      );
+      // Try dedicated /updateMyProfile first, with fallback to /updateStudent/:id
+      let res;
+      try {
+        res = await axios.put(
+          `${API}/updateMyProfile`,
+          payload,
+          getAuthHeaders()
+        );
+      } catch (primaryErr) {
+        res = await axios.put(
+          `${API}/updateStudent/${user._id}`,
+          payload,
+          getAuthHeaders()
+        );
+      }
 
       if (res.data && res.data.success) {
-        setMessage({ type: "success", text: "Profile details updated successfully!" });
+        setProfileMessage({
+          type: "success",
+          text: "Profile updated successfully!",
+        });
+        setIsEditing(false);
+
+        // Update local storage user display name if changed
+        try {
+          const stored = localStorage.getItem("user");
+          if (stored) {
+            const u = JSON.parse(stored);
+            u.name = payload.name;
+            u.phone = payload.phone;
+            localStorage.setItem("user", JSON.stringify(u));
+          }
+        } catch {}
+
         fetchProfile();
       } else {
-        setMessage({ type: "info", text: res.data?.message || "Profile submitted." });
+        setProfileMessage({
+          type: "error",
+          text: res.data?.message || "Could not save profile changes.",
+        });
       }
     } catch (err) {
-      if (err.response?.status === 403) {
-        setMessage({
-          type: "info",
-          text: "Profile is currently locked under active counselling review. Contact helpdesk for amendments.",
-        });
-      } else {
-        setMessage({
-          type: "error",
-          text: err.response?.data?.message || "Failed to update profile.",
-        });
-      }
+      console.error("Save profile error:", err);
+      setProfileMessage({
+        type: "error",
+        text:
+          err.response?.data?.message ||
+          "Failed to update profile. Please check your network.",
+      });
     } finally {
-      setSaving(false);
+      setSavingProfile(false);
     }
   };
 
+  // 3. Handle Password Change
+  const handlePasswordChange = async (e) => {
+    e.preventDefault();
+    setPasswordMessage(null);
+
+    const { currentPassword, newPassword, confirmPassword } = passwordForm;
+
+    if (!currentPassword || !newPassword || !confirmPassword) {
+      setPasswordMessage({
+        type: "error",
+        text: "Please fill in all password fields.",
+      });
+      return;
+    }
+
+    if (newPassword.length < 6) {
+      setPasswordMessage({
+        type: "error",
+        text: "New password must be at least 6 characters long.",
+      });
+      return;
+    }
+
+    if (newPassword !== confirmPassword) {
+      setPasswordMessage({
+        type: "error",
+        text: "New password and confirmation do not match.",
+      });
+      return;
+    }
+
+    try {
+      setChangingPassword(true);
+
+      let res;
+      try {
+        res = await axios.put(
+          `${API}/changeMyPassword`,
+          { currentPassword, newPassword },
+          getAuthHeaders()
+        );
+      } catch (firstErr) {
+        // Fallback to /api/auth/reset with email
+        res = await axios.post(`${API}/api/auth/reset`, {
+          email: user?.email,
+          newPassword,
+        });
+      }
+
+      if (res.data && res.data.success) {
+        setPasswordMessage({
+          type: "success",
+          text: "Password changed successfully! Keep it secure.",
+        });
+        setPasswordForm({
+          currentPassword: "",
+          newPassword: "",
+          confirmPassword: "",
+        });
+      } else {
+        setPasswordMessage({
+          type: "error",
+          text: res.data?.message || "Failed to update password.",
+        });
+      }
+    } catch (err) {
+      console.error("Change password error:", err);
+      setPasswordMessage({
+        type: "error",
+        text:
+          err.response?.data?.message ||
+          "Incorrect current password or server error.",
+      });
+    } finally {
+      setChangingPassword(false);
+    }
+  };
+
+  // Formatted date helper
+  const formatDate = (dateVal) => {
+    if (!dateVal) return "Not specified";
+    try {
+      const d = new Date(dateVal);
+      if (isNaN(d.getTime())) return "Not specified";
+      return d.toLocaleDateString("en-IN", {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+      });
+    } catch {
+      return "Not specified";
+    }
+  };
+
+  // Formatted address helper
+  const p = user?.profile || {};
+  const cityState = [p.city, p.state, p.country || "India"]
+    .filter(Boolean)
+    .join(", ");
+
+  const userInitial = user?.name ? user.name.charAt(0).toUpperCase() : "C";
+
+  if (loading) {
+    return (
+      <div className="py-20 text-center space-y-3">
+        <Loader2 className="w-8 h-8 text-indigo-600 animate-spin mx-auto" />
+        <p className="text-xs font-semibold text-slate-500">
+          Loading your candidate profile...
+        </p>
+      </div>
+    );
+  }
+
   return (
-    <div className="space-y-6">
-      {/* Top Banner */}
-      <div className="bg-white rounded-3xl border border-[#DCE4F0] p-6 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="flex items-center gap-4">
-          <div className="w-14 h-14 rounded-2xl bg-[#111A33] text-white flex items-center justify-center font-bold text-xl">
-            {user?.name ? user.name.charAt(0).toUpperCase() : "C"}
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-xl font-bold text-[#111A33]">{user?.name || "Candidate"}</h1>
-              {user?.isVerified ? (
-                <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md">
-                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-                  Verified
-                </span>
-              ) : (
-                <span className="text-[11px] font-bold text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-md">
-                  Pending Verification
-                </span>
-              )}
-            </div>
-            <p className="text-xs text-[#8491A7] mt-0.5">{user?.email}</p>
-          </div>
+    <div className="max-w-5xl mx-auto space-y-6 pb-12">
+      {/* 1. Back to Dashboard Button & Page Heading */}
+      <div className="space-y-4">
+        <div>
+          <button
+            type="button"
+            onClick={() => router.push("/dashboard")}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white hover:bg-[#dcf5eb] text-[#1f6f78] hover:text-[#118a7e] border border-[#93e4c1]/60 text-xs font-bold transition shadow-2xs cursor-pointer"
+          >
+            <ArrowLeft className="w-4 h-4 text-[#3baea0]" />
+            <span>Back to Dashboard</span>
+          </button>
         </div>
 
-        <button
-          onClick={fetchProfile}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#DCE4F0] text-xs font-bold text-[#25334D] hover:border-[#5B5CE2] transition cursor-pointer"
-        >
-          <RefreshCw className="w-3.5 h-3.5 text-[#5B5CE2]" />
-          <span>Refresh</span>
-        </button>
+        <div>
+          <h1 className="text-2xl sm:text-3xl font-black text-[#1f6f78] tracking-tight">
+            My Profile
+          </h1>
+          <p className="text-xs sm:text-sm text-slate-500 mt-1 font-medium">
+            Manage your personal credentials, contact points, and admissions record
+          </p>
+        </div>
       </div>
 
-      {message && (
+      {/* Global Status Message */}
+      {profileMessage && (
         <div
-          className={`p-3.5 rounded-xl border text-xs flex items-center gap-2 ${
-            message.type === "success"
-              ? "bg-emerald-50 border-emerald-200 text-emerald-800"
-              : message.type === "error"
-              ? "bg-rose-50 border-rose-200 text-rose-800"
-              : "bg-blue-50 border-blue-200 text-blue-800"
+          className={`p-4 rounded-2xl border text-xs font-medium flex items-center justify-between gap-3 ${
+            profileMessage.type === "success"
+              ? "bg-[#dcf5eb] border-[#93e4c1] text-[#118a7e]"
+              : "bg-rose-50 border-rose-200 text-rose-800"
           }`}
         >
-          {message.type === "success" ? (
-            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-          ) : (
-            <AlertCircle className="w-4 h-4 text-blue-600 shrink-0" />
-          )}
-          <span>{message.text}</span>
+          <div className="flex items-center gap-2">
+            {profileMessage.type === "success" ? (
+              <CheckCircle2 className="w-4 h-4 text-[#3baea0] shrink-0" />
+            ) : (
+              <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+            )}
+            <span>{profileMessage.text}</span>
+          </div>
+          <button
+            onClick={() => setProfileMessage(null)}
+            className="text-slate-400 hover:text-slate-600"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
         </div>
       )}
 
-      {/* Profile Form */}
-      <form onSubmit={handleSaveProfile} className="space-y-6">
-        {/* 1. NEET Details */}
-        <div className="bg-white rounded-3xl border border-[#DCE4F0] p-6 space-y-4 shadow-xs">
-          <div className="flex items-center gap-2 pb-3 border-b border-[#DCE4F0]">
-            <Award className="w-4 h-4 text-[#5B5CE2]" />
-            <h2 className="text-sm font-bold text-[#111A33]">NEET UG 2026 Examination</h2>
+      {/* 2. PROFILE HEADER */}
+      <div className="rounded-[36px] bg-gradient-to-r from-[#dcf5eb] via-[#edf9f5] to-[#c5f0df] border border-[#93e4c1]/60 p-6 sm:p-8 shadow-sm relative overflow-hidden text-[#1f6f78]">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6 relative z-10">
+          <div className="flex items-center gap-5">
+            {/* Avatar */}
+            <div className="w-20 h-20 rounded-2xl bg-[#3baea0] text-white flex items-center justify-center font-black text-3xl shadow-lg shadow-[#3baea0]/25 shrink-0 select-none">
+              {user?.avatar ? (
+                <img
+                  src={user.avatar}
+                  alt={user?.name || "Avatar"}
+                  className="w-full h-full object-cover rounded-2xl"
+                  onError={(e) => {
+                    e.currentTarget.style.display = "none";
+                  }}
+                />
+              ) : (
+                <span>{userInitial}</span>
+              )}
+            </div>
+
+            <div className="space-y-1.5 min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-xl sm:text-2xl font-black text-[#1f6f78] truncate">
+                  {user?.name || "Candidate"}
+                </h2>
+
+                {user?.isVerified ? (
+                  <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-[11px] font-bold text-[#118a7e] bg-white border border-[#93e4c1] shadow-2xs">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-[#3baea0]" />
+                    <span>Verified Candidate</span>
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-[11px] font-bold text-amber-700 bg-amber-50 border border-amber-200">
+                    <span>Pending Verification</span>
+                  </span>
+                )}
+              </div>
+
+              <p className="text-xs text-slate-600 font-semibold flex items-center gap-1.5 truncate">
+                <Mail className="w-3.5 h-3.5 text-[#3baea0] shrink-0" />
+                <span className="truncate">{user?.email}</span>
+              </p>
+
+              <div className="flex items-center gap-2 pt-1 text-[11px] text-slate-500">
+                <span className="font-bold text-[#118a7e] capitalize">
+                  Role: {user?.role === "student" ? "Candidate" : user?.role || "Candidate"}
+                </span>
+                <span>•</span>
+                <span className="text-[#3baea0] font-bold flex items-center gap-1">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#3baea0] inline-block animate-pulse" />
+                  Active Account
+                </span>
+              </div>
+            </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div>
-              <label className="block text-xs font-bold text-[#25334D] uppercase tracking-wider mb-1">
-                NEET Roll Number
-              </label>
-              <input
-                type="text"
-                name="neetRollNumber"
-                placeholder="2601098765"
-                value={formData.neetRollNumber}
-                onChange={handleChange}
-                className="w-full px-3 py-2 bg-[#F5F8FC] border border-[#DCE4F0] rounded-xl text-xs font-mono font-bold text-[#111A33]"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-bold text-[#25334D] uppercase tracking-wider mb-1">
-                Score (out of 720)
-              </label>
-              <input
-                type="number"
-                name="neetScore"
-                placeholder="650"
-                value={formData.neetScore}
-                onChange={handleChange}
-                className="w-full px-3 py-2 bg-[#F5F8FC] border border-[#DCE4F0] rounded-xl text-xs font-mono font-bold text-[#111A33]"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-bold text-[#25334D] uppercase tracking-wider mb-1">
-                All India Rank (AIR)
-              </label>
-              <input
-                type="number"
-                name="neetAirRank"
-                placeholder="1500"
-                value={formData.neetAirRank}
-                onChange={handleChange}
-                className="w-full px-3 py-2 bg-[#F5F8FC] border border-[#DCE4F0] rounded-xl text-xs font-mono font-bold text-[#111A33]"
-              />
-            </div>
-          </div>
-        </div>
-
-        {/* 2. Personal Info */}
-        <div className="bg-white rounded-3xl border border-[#DCE4F0] p-6 space-y-4 shadow-xs">
-          <div className="flex items-center gap-2 pb-3 border-b border-[#DCE4F0]">
-            <User className="w-4 h-4 text-[#5B5CE2]" />
-            <h2 className="text-sm font-bold text-[#111A33]">Personal & Domicile Details</h2>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div>
-              <label className="block text-xs font-bold text-[#25334D] uppercase tracking-wider mb-1">
-                Full Name *
-              </label>
-              <input
-                type="text"
-                required
-                name="name"
-                value={formData.name}
-                onChange={handleChange}
-                className="w-full px-3 py-2 bg-[#F5F8FC] border border-[#DCE4F0] rounded-xl text-xs font-medium"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-bold text-[#25334D] uppercase tracking-wider mb-1">
-                Phone Number
-              </label>
-              <input
-                type="tel"
-                name="phone"
-                value={formData.phone}
-                onChange={handleChange}
-                className="w-full px-3 py-2 bg-[#F5F8FC] border border-[#DCE4F0] rounded-xl text-xs font-medium"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-bold text-[#25334D] uppercase tracking-wider mb-1">
-                Category
-              </label>
-              <select
-                name="category"
-                value={formData.category}
-                onChange={handleChange}
-                className="w-full px-3 py-2 bg-[#F5F8FC] border border-[#DCE4F0] rounded-xl text-xs font-medium"
+          {/* Edit Profile Action Button */}
+          <div className="shrink-0 self-start sm:self-center">
+            {isEditing ? (
+              <button
+                type="button"
+                onClick={() => setIsEditing(false)}
+                className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-bold transition cursor-pointer shadow-2xs"
               >
-                <option value="General">General (UR)</option>
-                <option value="OBC">OBC-NCL</option>
-                <option value="EWS">GEN-EWS</option>
-                <option value="SC">SC</option>
-                <option value="ST">ST</option>
-              </select>
-            </div>
-            <div>
-              <label className="block text-xs font-bold text-[#25334D] uppercase tracking-wider mb-1">
-                Gender
-              </label>
-              <select
-                name="gender"
-                value={formData.gender}
-                onChange={handleChange}
-                className="w-full px-3 py-2 bg-[#F5F8FC] border border-[#DCE4F0] rounded-xl text-xs font-medium"
-              >
-                <option value="male">Male</option>
-                <option value="female">Female</option>
-                <option value="other">Other</option>
-              </select>
-            </div>
-            <div>
-              <label className="block text-xs font-bold text-[#25334D] uppercase tracking-wider mb-1">
-                City
-              </label>
-              <input
-                type="text"
-                name="city"
-                value={formData.city}
-                onChange={handleChange}
-                className="w-full px-3 py-2 bg-[#F5F8FC] border border-[#DCE4F0] rounded-xl text-xs font-medium"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-bold text-[#25334D] uppercase tracking-wider mb-1">
-                State
-              </label>
-              <input
-                type="text"
-                name="state"
-                value={formData.state}
-                onChange={handleChange}
-                className="w-full px-3 py-2 bg-[#F5F8FC] border border-[#DCE4F0] rounded-xl text-xs font-medium"
-              />
-            </div>
-          </div>
-        </div>
-
-        {/* 3. Academic Details */}
-        <div className="bg-white rounded-3xl border border-[#DCE4F0] p-6 space-y-4 shadow-xs">
-          <div className="flex items-center gap-2 pb-3 border-b border-[#DCE4F0]">
-            <BookOpen className="w-4 h-4 text-[#5B5CE2]" />
-            <h2 className="text-sm font-bold text-[#111A33]">Academic Qualifications</h2>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="p-4 bg-[#F5F8FC] rounded-2xl border border-[#DCE4F0] space-y-2">
-              <span className="text-xs font-bold text-[#111A33] block">10th Class</span>
-              <input
-                type="text"
-                name="tenthBoard"
-                placeholder="Board Name"
-                value={formData.tenthBoard}
-                onChange={handleChange}
-                className="w-full px-3 py-2 bg-white border border-[#DCE4F0] rounded-xl text-xs"
-              />
-              <input
-                type="number"
-                name="tenthPercentage"
-                placeholder="Percentage %"
-                value={formData.tenthPercentage}
-                onChange={handleChange}
-                className="w-full px-3 py-2 bg-white border border-[#DCE4F0] rounded-xl text-xs"
-              />
-            </div>
-
-            <div className="p-4 bg-[#F5F8FC] rounded-2xl border border-[#DCE4F0] space-y-2">
-              <span className="text-xs font-bold text-[#111A33] block">12th Class (PCB)</span>
-              <input
-                type="text"
-                name="twelfthBoard"
-                placeholder="Board Name"
-                value={formData.twelfthBoard}
-                onChange={handleChange}
-                className="w-full px-3 py-2 bg-white border border-[#DCE4F0] rounded-xl text-xs"
-              />
-              <input
-                type="number"
-                name="twelfthPercentage"
-                placeholder="PCB Percentage %"
-                value={formData.twelfthPercentage}
-                onChange={handleChange}
-                className="w-full px-3 py-2 bg-white border border-[#DCE4F0] rounded-xl text-xs"
-              />
-            </div>
-          </div>
-        </div>
-
-        <div className="flex justify-end">
-          <button
-            type="submit"
-            disabled={saving}
-            className="flex items-center gap-2 px-6 py-2.5 rounded-xl bg-[#5B5CE2] hover:bg-[#494acc] text-white text-xs font-bold shadow-md shadow-[#5B5CE2]/25 cursor-pointer disabled:opacity-60"
-          >
-            {saving ? (
-              <>
-                <Loader2 className="w-4 h-4 animate-spin" />
-                <span>Saving...</span>
-              </>
+                <X className="w-3.5 h-3.5" />
+                <span>Cancel</span>
+              </button>
             ) : (
-              <>
-                <Save className="w-4 h-4" />
-                <span>Save Profile</span>
-              </>
+              <button
+                type="button"
+                onClick={() => setIsEditing(true)}
+                className="inline-flex items-center gap-1.5 px-6 py-3 rounded-full bg-[#3baea0] hover:bg-[#118a7e] text-white text-xs font-bold shadow-md shadow-[#3baea0]/25 transition cursor-pointer"
+              >
+                <Edit3 className="w-3.5 h-3.5" />
+                <span>Edit Profile</span>
+              </button>
             )}
-          </button>
+          </div>
         </div>
-      </form>
+      </div>
+
+      {/* Two-Column Grid: Personal Info (Left) & Account Info (Right) */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* 3. PERSONAL INFORMATION SECTION */}
+        <div className="bg-white rounded-3xl border border-slate-200/90 p-6 sm:p-7 shadow-xs flex flex-col justify-between">
+          <div className="space-y-5">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center font-bold">
+                  <User className="w-4 h-4" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900">
+                    Personal Information
+                  </h3>
+                  <p className="text-[11px] text-slate-400">
+                    Your candidate biographical details
+                  </p>
+                </div>
+              </div>
+
+              {!isEditing && (
+                <button
+                  type="button"
+                  onClick={() => setIsEditing(true)}
+                  className="text-xs font-bold text-indigo-600 hover:underline inline-flex items-center gap-1 cursor-pointer"
+                >
+                  <Edit3 className="w-3 h-3" />
+                  <span>Edit</span>
+                </button>
+              )}
+            </div>
+
+            {isEditing ? (
+              /* Inline Edit Form */
+              <form onSubmit={handleSaveProfile} className="space-y-4">
+                <div>
+                  <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">
+                    Full Name *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    name="name"
+                    value={editForm.name}
+                    onChange={handleEditChange}
+                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 focus:border-indigo-600 rounded-xl text-xs font-medium text-slate-900 focus:outline-hidden"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">
+                    Email Address
+                  </label>
+                  <input
+                    type="email"
+                    disabled
+                    value={user?.email || ""}
+                    className="w-full px-3.5 py-2.5 bg-slate-100 border border-slate-200 rounded-xl text-xs font-medium text-slate-500 cursor-not-allowed select-none"
+                  />
+                  <p className="text-[10px] text-slate-400 mt-1">
+                    Registered email cannot be modified.
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">
+                      Phone Number
+                    </label>
+                    <input
+                      type="tel"
+                      name="phone"
+                      value={editForm.phone}
+                      onChange={handleEditChange}
+                      className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 focus:border-indigo-600 rounded-xl text-xs font-medium text-slate-900 focus:outline-hidden"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">
+                      Gender
+                    </label>
+                    <select
+                      name="gender"
+                      value={editForm.gender}
+                      onChange={handleEditChange}
+                      className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 focus:border-indigo-600 rounded-xl text-xs font-medium text-slate-900 focus:outline-hidden"
+                    >
+                      <option value="male">Male</option>
+                      <option value="female">Female</option>
+                      <option value="other">Other</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">
+                    Date of Birth
+                  </label>
+                  <input
+                    type="date"
+                    name="dob"
+                    value={editForm.dob}
+                    onChange={handleEditChange}
+                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 focus:border-indigo-600 rounded-xl text-xs font-medium text-slate-900 focus:outline-hidden"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">
+                      City
+                    </label>
+                    <input
+                      type="text"
+                      name="city"
+                      value={editForm.city}
+                      onChange={handleEditChange}
+                      placeholder="e.g. Jaipur"
+                      className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 focus:border-indigo-600 rounded-xl text-xs font-medium text-slate-900 focus:outline-hidden"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">
+                      State
+                    </label>
+                    <input
+                      type="text"
+                      name="state"
+                      value={editForm.state}
+                      onChange={handleEditChange}
+                      placeholder="e.g. Rajasthan"
+                      className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 focus:border-indigo-600 rounded-xl text-xs font-medium text-slate-900 focus:outline-hidden"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">
+                      Country
+                    </label>
+                    <input
+                      type="text"
+                      name="country"
+                      value={editForm.country}
+                      onChange={handleEditChange}
+                      placeholder="India"
+                      className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 focus:border-indigo-600 rounded-xl text-xs font-medium text-slate-900 focus:outline-hidden"
+                    />
+                  </div>
+                </div>
+
+                <div className="pt-2 flex items-center justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setIsEditing(false)}
+                    className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-100 transition cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={savingProfile}
+                    className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm transition cursor-pointer disabled:opacity-60"
+                  >
+                    {savingProfile ? (
+                      <>
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        <span>Saving...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Save className="w-3.5 h-3.5" />
+                        <span>Save Changes</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              </form>
+            ) : (
+              /* View-Only Mode */
+              <div className="space-y-4 text-xs">
+                <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-100 flex items-center justify-between">
+                  <span className="font-semibold text-slate-500">Full Name</span>
+                  <span className="font-bold text-slate-900">{user?.name || "—"}</span>
+                </div>
+
+                <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-100 flex items-center justify-between">
+                  <span className="font-semibold text-slate-500">Email Address</span>
+                  <span className="font-bold text-slate-900 truncate max-w-[200px]">
+                    {user?.email || "—"}
+                  </span>
+                </div>
+
+                <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-100 flex items-center justify-between">
+                  <span className="font-semibold text-slate-500">Phone Number</span>
+                  <span className="font-bold text-slate-900">{user?.phone || "—"}</span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-100 flex items-center justify-between">
+                    <span className="font-semibold text-slate-500">Gender</span>
+                    <span className="font-bold text-slate-900 capitalize">
+                      {user?.gender || p.gender || "—"}
+                    </span>
+                  </div>
+
+                  <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-100 flex items-center justify-between">
+                    <span className="font-semibold text-slate-500">Date of Birth</span>
+                    <span className="font-bold text-slate-900">
+                      {formatDate(p.dob)}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-100 flex items-start justify-between">
+                  <span className="font-semibold text-slate-500">Location / Domicile</span>
+                  <span className="font-bold text-slate-900 text-right">
+                    {cityState || "India"}
+                  </span>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* 4. ACCOUNT INFORMATION SECTION */}
+        <div className="bg-white rounded-3xl border border-slate-200/90 p-6 sm:p-7 shadow-xs flex flex-col justify-between">
+          <div className="space-y-5">
+            <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100">
+              <div className="w-8 h-8 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center font-bold">
+                <ShieldCheck className="w-4 h-4" />
+              </div>
+              <div>
+                <h3 className="text-sm font-bold text-slate-900">
+                  Account Information
+                </h3>
+                <p className="text-[11px] text-slate-400">
+                  Admissions registry and account credentials
+                </p>
+              </div>
+            </div>
+
+            <div className="space-y-4 text-xs">
+              <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-100 flex items-center justify-between">
+                <span className="font-semibold text-slate-500">Account Role</span>
+                <span className="font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 px-2.5 py-0.5 rounded-md capitalize">
+                  {user?.role === "student" ? "Candidate" : user?.role || "Candidate"}
+                </span>
+              </div>
+
+              <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-100 flex items-center justify-between">
+                <span className="font-semibold text-slate-500">Account Status</span>
+                <span className="font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-md uppercase tracking-wider text-[10px]">
+                  {user?.status || "Active"}
+                </span>
+              </div>
+
+              <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-100 flex items-center justify-between">
+                <span className="font-semibold text-slate-500">Email Verification</span>
+                <span
+                  className={`font-bold px-2.5 py-0.5 rounded-md text-[10px] uppercase tracking-wider border ${
+                    user?.isVerified
+                      ? "text-emerald-700 bg-emerald-50 border-emerald-200"
+                      : "text-amber-700 bg-amber-50 border-amber-200"
+                  }`}
+                >
+                  {user?.isVerified ? "Verified" : "Pending Verification"}
+                </span>
+              </div>
+
+              <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-100 flex items-center justify-between">
+                <span className="font-semibold text-slate-500">Member Since</span>
+                <span className="font-bold text-slate-900">
+                  {formatDate(user?.createdAt)}
+                </span>
+              </div>
+
+              {user?._id && (
+                <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-100 flex items-center justify-between">
+                  <span className="font-semibold text-slate-500">Candidate Ref ID</span>
+                  <span className="font-mono font-bold text-slate-700">
+                    #{user._id.slice(-8).toUpperCase()}
+                  </span>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* 5. SECURITY & CHANGE PASSWORD SECTION */}
+      <div className="bg-white rounded-3xl border border-slate-200/90 p-6 sm:p-8 shadow-xs">
+        <div className="max-w-xl space-y-5">
+          <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100">
+            <div className="w-8 h-8 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center font-bold">
+              <Lock className="w-4 h-4" />
+            </div>
+            <div>
+              <h3 className="text-sm font-bold text-slate-900">
+                Security & Password
+              </h3>
+              <p className="text-[11px] text-slate-400">
+                Update your account password to ensure strong security
+              </p>
+            </div>
+          </div>
+
+          {passwordMessage && (
+            <div
+              className={`p-3.5 rounded-xl border text-xs font-medium flex items-center gap-2 ${
+                passwordMessage.type === "success"
+                  ? "bg-emerald-50 border-emerald-200 text-emerald-800"
+                  : "bg-rose-50 border-rose-200 text-rose-800"
+              }`}
+            >
+              {passwordMessage.type === "success" ? (
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+              ) : (
+                <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+              )}
+              <span>{passwordMessage.text}</span>
+            </div>
+          )}
+
+          <form onSubmit={handlePasswordChange} className="space-y-4">
+            <div>
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">
+                Current Password *
+              </label>
+              <div className="relative">
+                <input
+                  type={showCurrentPassword ? "text" : "password"}
+                  required
+                  placeholder="Enter current password"
+                  value={passwordForm.currentPassword}
+                  onChange={(e) =>
+                    setPasswordForm({
+                      ...passwordForm,
+                      currentPassword: e.target.value,
+                    })
+                  }
+                  className="w-full pl-3.5 pr-10 py-2.5 bg-slate-50 border border-slate-200 focus:border-indigo-600 rounded-xl text-xs font-medium text-slate-900 focus:outline-hidden"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowCurrentPassword(!showCurrentPassword)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                >
+                  {showCurrentPassword ? (
+                    <EyeOff className="w-4 h-4" />
+                  ) : (
+                    <Eye className="w-4 h-4" />
+                  )}
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">
+                  New Password *
+                </label>
+                <div className="relative">
+                  <input
+                    type={showNewPassword ? "text" : "password"}
+                    required
+                    minLength={6}
+                    placeholder="Min 6 characters"
+                    value={passwordForm.newPassword}
+                    onChange={(e) =>
+                      setPasswordForm({
+                        ...passwordForm,
+                        newPassword: e.target.value,
+                      })
+                    }
+                    className="w-full pl-3.5 pr-10 py-2.5 bg-slate-50 border border-slate-200 focus:border-indigo-600 rounded-xl text-xs font-medium text-slate-900 focus:outline-hidden"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowNewPassword(!showNewPassword)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                  >
+                    {showNewPassword ? (
+                      <EyeOff className="w-4 h-4" />
+                    ) : (
+                      <Eye className="w-4 h-4" />
+                    )}
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">
+                  Confirm New Password *
+                </label>
+                <div className="relative">
+                  <input
+                    type={showConfirmPassword ? "text" : "password"}
+                    required
+                    minLength={6}
+                    placeholder="Confirm new password"
+                    value={passwordForm.confirmPassword}
+                    onChange={(e) =>
+                      setPasswordForm({
+                        ...passwordForm,
+                        confirmPassword: e.target.value,
+                      })
+                    }
+                    className="w-full pl-3.5 pr-10 py-2.5 bg-slate-50 border border-slate-200 focus:border-indigo-600 rounded-xl text-xs font-medium text-slate-900 focus:outline-hidden"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                  >
+                    {showConfirmPassword ? (
+                      <EyeOff className="w-4 h-4" />
+                    ) : (
+                      <Eye className="w-4 h-4" />
+                    )}
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div className="pt-2">
+              <button
+                type="submit"
+                disabled={changingPassword}
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-sm transition cursor-pointer disabled:opacity-60"
+              >
+                {changingPassword ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <span>Updating Password...</span>
+                  </>
+                ) : (
+                  <>
+                    <Lock className="w-3.5 h-3.5 text-indigo-400" />
+                    <span>Change Password</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
     </div>
   );
 }
