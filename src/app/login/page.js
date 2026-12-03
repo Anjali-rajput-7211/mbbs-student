@@ -8,7 +8,7 @@ import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { GraduationCap, Mail, Lock, ArrowRight, AlertCircle, Info, Loader2 } from "lucide-react";
 
-const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
+import { API_BASE_URL as API } from "@/lib/api";
 
 function LoginForm() {
   const router = useRouter();

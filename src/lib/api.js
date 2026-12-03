@@ -1,6 +1,21 @@
 import axios from "axios";
 
-export const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
+export const LOCAL_API_URL = "http://localhost:5000";
+export const LIVE_API_URL = "https://mbbs-backend-4niv.onrender.com";
+
+const isLocalhost =
+  typeof window !== "undefined" &&
+  (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1");
+
+export const API_BASE_URL =
+  process.env.NEXT_PUBLIC_API_URL ||
+  (typeof window !== "undefined"
+    ? isLocalhost
+      ? LOCAL_API_URL
+      : LIVE_API_URL
+    : process.env.NODE_ENV === "production"
+      ? LIVE_API_URL
+      : LOCAL_API_URL);
 
 // Axios instance with base configuration
 const api = axios.create({

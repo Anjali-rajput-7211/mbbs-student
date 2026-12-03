@@ -32,7 +32,7 @@ import {
   Share2,
 } from "lucide-react";
 
-const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
+import { API_BASE_URL as API } from "@/lib/api";
 
 export default function CounsellingResultsPage({ params }) {
   const router = useRouter();
